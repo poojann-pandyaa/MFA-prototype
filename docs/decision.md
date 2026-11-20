@@ -342,6 +342,24 @@ The model alone isn't enough, because a model can be wrong or be fooled. Rules a
 
 ---
 
+## 2.21 Letting the customer choose their own checks
+
+**The problem.** Some customers want more say. A shop owner may want a voice check on every unusual payment; someone without a good camera would rather be asked for voice than face. The engine decided all of this alone.
+
+**How we thought about it.** A customer's choice is useful information, but it is also exactly what a thief who has taken over the account would change. So the choice may only make things stricter. This is the same rule the AI helper follows (2.3).
+
+**The flow we chose.** At sign-up, if the bank turns this on, the customer picks the ways they want (the email code is always on), puts them in order, and adds extra checks for three levels: *Everyday*, *Unusual* and *High risk*. They never see the internal levels or scores. Then they set up what they picked. They can change it later from Security.
+- An extra for a level is added to whatever the engine asked for. A choice on a lower level counts for every level above it.
+- The order is followed, except that the code always comes first, because it is sent as soon as the check starts.
+- "Face or voice" swaps one for the other only where the engine treats them as equal, and never for a check the bank itself requires.
+- An extra that can't run (camera blocked, not set up yet) is skipped. The request is not held, because the plan without it already meets policy.
+
+**Why changes work the way they do.** Adding a check or changing the order takes effect at once. Removing a check, or switching face and voice, needs a fully checked profile change and then waits the bank's cooling-off (24 hours by default), so a thief can't strip the checks and pay out in one sitting. The additions in the same change still start at once. Until the customer has verified their first transaction they are still signing up and may change it freely.
+
+**What we gave up.** One more screen at sign-up. At the lowest level, a customer's own extra can take the place of the typing check the legal minimum would otherwise add, so the count of checks stays the same but the mix differs. The highest level is not configurable; it already asks for everything.
+
+---
+
 # Part 3. Decision log
 
 Every significant choice, in the order it was made. Each entry says **what** was decided, **why**, **what else was possible**, and **what it costs**. Part 2 gives the longer reasoning; this is the quick reference.
@@ -596,6 +614,11 @@ Every significant choice, in the order it was made. Each entry says **what** was
 - **Decision:** the small-payment relief and the regular-payee relief lower only the model's lowest step-up level (T2) to the light level, never T3 or T4. From ₹2,000 sent in 24 hours (a bank setting, `smallPaymentEstablishedPayeeFromMinor`), the small-payment relief also needs a payee the customer first paid at least 30 days ago.
 - **Why:** coached scams are paid from the customer's own phone, at home, at a few times their usual amount, to an account that is new or only recently paid. No hard warning sign trips, so the relief held them at the light level even when the model ranked them among its most suspicious payments. In a replay of two simulated banks (2,000 customers each, 237,151 payments), it let through 129 of 346 frauds at ₹2,000–10,000 against customers aged 60–74; the model alone had asked for a face check or more on 97% of them. The regular-payee relief had the same hole: a scammer paid every week or two becomes a "regular payee" after a month. With this change, fraud caught at ₹2,000–10,000 rose from 79.3% to 98.4% (60–74: 62.7% to 95.4%), and all fraud caught from 86.6% to 98.6%.
 - **Cost:** honest payments asked for a face check or more rose from 29.85% to 30.56%. No age group moves closer to the fairness limit of 1.25 times the average except those over 60, who stay well below the average (60–74: 0.71 to 0.80 of it). Customers aged 45–59 were already over the limit (1.29) and are at 1.28 after; that is a separate problem. A regular payee at the usual amount now gets a face check when the model is confident, so some genuine ₹10,000–1,00,000 payments to long-standing payees are no longer light. Of the frauds still missed at ₹2,000–10,000 (18), most are scam payees paid often enough that the model itself no longer finds them unusual; reports from victims are what would flag them.
+
+### D40. Customers may choose their own checks, add-only
+- **Decision:** a bank setting (`customerLadder`, off by default) lets a customer choose extra checks for each risk level, the order they are asked in, and face or voice. It never removes a check the model, the bank or the regulation asked for.
+- **Why:** customers get a say in their own protection without a way to weaken it. Removing a check is the change a thief would make, so it needs a checked profile change and waits out a cooling-off; adding is immediate.
+- **Cost:** one more sign-up screen, and a customer's extra can fill the place of the typing check at the lowest level instead of adding to it. See 2.21.
 
 ---
 

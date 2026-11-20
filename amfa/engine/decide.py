@@ -6,7 +6,7 @@ from typing import Optional
 
 from . import adjudicate, band_switch
 from .agent import AgentClient, select_with_agent
-from .availability import apply_availability, apply_org_requirements, available, enforce_floor
+from .availability import apply_availability, apply_customer_ladder, apply_org_requirements, available, enforce_floor
 from .context import SELECTABLE, Band, Context, Factor, Plan, dynamic_factors
 from .rationale import counterfactual, reasoning
 from .risk import scorer
@@ -152,6 +152,7 @@ def _decide(ctx: Context, agent: Optional[AgentClient] = None, features: Optiona
     plan.bandView = band_switch.view(ctx, plan, features)   # logged for the band switch's learning row, from the model's own call
     plan = band_switch.apply(plan, ctx)                     # until the band is on the model, the rules set the minimum
     plan = apply_org_requirements(plan, ctx)
+    plan = apply_customer_ladder(plan, ctx)
     committed = list(plan.required)
 
     addable = [f for f in SELECTABLE if f not in plan.required and available(f, ctx)]

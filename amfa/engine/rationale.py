@@ -140,6 +140,10 @@ def reasoning(ctx: Context, plan: Plan) -> str:
         parts.append("context: " + ", ".join(org))
     if plan.orgAdded:
         parts.append("bank policy mandates " + ", ".join(f.value for f in plan.orgAdded))
+    if plan.customerAdded:
+        parts.append("the customer asked for " + ", ".join(f.value for f in plan.customerAdded) + " at this level")
+    if plan.customerDropped:
+        parts.append("skipped the customer's extra " + ", ".join(f.value for f in plan.customerDropped) + " (can't run here)")
     if plan.agentAdded:
         parts.append("model added " + ", ".join(f.value for f in plan.agentAdded)
                      + " beyond the risk model")
@@ -155,7 +159,7 @@ def reasoning(ctx: Context, plan: Plan) -> str:
         parts.append(plan.autoHandled)
     if plan.escalate:
         parts.append(f"escalated to {plan.escalate.replace('_', ' ').lower()}")
-    if not plan.threatLevel and not signals and not (plan.orgAdded or plan.agentAdded or plan.policyFloorApplied):
+    if not plan.threatLevel and not signals and not (plan.orgAdded or plan.customerAdded or plan.agentAdded or plan.policyFloorApplied):
         return "no risk signal present; minimum assurance only"
     return ". ".join(parts)
 

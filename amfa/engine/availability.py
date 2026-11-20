@@ -36,6 +36,31 @@ def apply_org_requirements(plan: Plan, ctx: Context) -> Plan:
     return plan
 
 
+OTHER_BIOMETRIC = {Factor.FACE: Factor.VOICE, Factor.VOICE: Factor.FACE}
+
+
+def apply_customer_ladder(plan: Plan, ctx: Context) -> Plan:
+    """The customer's own extras for this risk band, and their pick of face or voice where either would do. Only adds: an extra that
+    can't run here is skipped (the plan without it already meets policy), and the swap is between two checks the engine already treats
+    as equal (SUBSTITUTES), never of one the bank itself requires."""
+    p = ctx.policy
+    for f in p.customerExtras.get(plan.riskBand.value, []):
+        if f in plan.required:
+            continue
+        if available(f, ctx):
+            plan.required.append(f)
+            plan.customerAdded.append(f)
+        else:
+            plan.customerDropped.append(f)
+    pref = p.preferBiometric
+    other = OTHER_BIOMETRIC.get(pref)
+    if (other in plan.required and pref not in plan.required and other not in ctx.org.required
+            and other not in plan.customerAdded and available(pref, ctx)):
+        plan.required[plan.required.index(other)] = pref
+        plan.substituted[other.value] = pref.value
+    return plan
+
+
 def apply_availability(plan: Plan, ctx: Context) -> Plan:
     resolved: list[Factor] = []
     unmet: list[Factor] = []
@@ -95,11 +120,9 @@ def enforce_floor(plan: Plan, ctx: Context) -> Plan:
         plan.escalateReason = (f"policy floor {floor.value} needs {needed} factors; only "
                                f"{strength(plan.required, ctx.org)} can run on this device and enrolment")
 
-    if not plan.order:
-        plan.order = [f for f in FRICTION_ORDER if f in plan.required]
-    else:
-        plan.order = [f for f in plan.order if f in plan.required] + [
-            f for f in FRICTION_ORDER if f in plan.required and f not in plan.order]
+    first = ctx.policy.customerOrder or plan.order      # the customer's own order wins over the helper's suggestion
+    plan.order = [f for f in first if f in plan.required] + [
+        f for f in FRICTION_ORDER if f in plan.required and f not in first]
     if Factor.OTP in plan.order:
         plan.order.remove(Factor.OTP)
         plan.order.insert(0, Factor.OTP)

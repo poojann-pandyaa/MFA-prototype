@@ -344,6 +344,33 @@ def remove_profile(request: Request):
     return AMFA.request("DELETE", f"/v1/users/{_amfa_user(c)}/profile")
 
 
+# ---------- the customer's own check ladder ----------
+
+class Ladder(BaseModel):
+    """The customer's own check ladder: extra checks for each risk level, the order they're asked in, face or voice."""
+    extras: dict[Literal["LOW", "MEDIUM", "HIGH"], list[Literal["DEVICE", "UEBA", "FACE", "VOICE"]]] = Field(default_factory=dict)
+    order: list[Literal["OTP", "DEVICE", "UEBA", "FACE", "VOICE"]] = Field(default_factory=list, max_length=5)
+    preferBiometric: Optional[Literal["FACE", "VOICE"]] = None
+
+
+@app.get("/api/check-ladder")
+def get_ladder(request: Request):
+    return AMFA.request("GET", f"/v1/users/{_amfa_user(customer(request))}/check-ladder")
+
+
+@app.put("/api/check-ladder")
+def put_ladder(body: Ladder, request: Request):
+    """Adding checks or changing their order only ever adds protection, so being signed in is enough. A change that takes a check
+    away is refused here with "needs-checks", and the app runs the "ladder" action (a checked profile change) instead."""
+    c = customer(request)
+    try:
+        return AMFA.request("PUT", f"/v1/users/{_amfa_user(c)}/check-ladder", body.model_dump())
+    except AmfaError as e:
+        if e.code == "LADDER_NOT_AUTHORISED":
+            raise HTTPException(409, "needs-checks") from None
+        raise HTTPException(409 if e.status == 409 else 422, e.message) from None
+
+
 # ---------- protected actions ----------
 #
 # Each kind says what AMFA is asked to approve (type, amount, payee the proof is bound to), how it reads
@@ -532,6 +559,25 @@ def apply_password(c: dict, a: dict) -> None:
     c["events"]["passwordResetAt"] = time.time()
 
 
+class LadderChange(Device, Ladder):
+    pass
+
+
+def start_ladder(c: dict, b: LadderChange) -> dict:
+    """A change that removes one of the customer's own checks is itself checked, like any profile change."""
+    return {"title": "Changed your extra checks", "amountMinor": 0, "payeeRef": "PROFILE-LADDER",
+            "payeeDisplay": "Your extra checks", "params": {"ladder": Ladder.model_validate(b.model_dump()).model_dump()}}
+
+
+def apply_ladder(c: dict, a: dict) -> Optional[str]:
+    """AMFA accepts it only against this very action's verified PROFILE_CHANGE, and starts what it takes away after a cooling-off."""
+    try:
+        AMFA.request("PUT", f"/v1/users/{c['amfaUser']}/check-ladder", {**a["params"]["ladder"], "transactionId": a["amfaTxn"]})
+    except AmfaError as e:
+        return f"your extra checks could not be saved ({e.code})"
+    return None
+
+
 def start_device(c: dict, b: Device) -> dict:
     if b.deviceId in c["devices"]:
         raise HTTPException(409, "this device is already verified")
@@ -548,6 +594,7 @@ KINDS = {
     "helper": Kind(HelperAdd, "CHANGE_LIMIT", start_helper, apply_helper),
     "contact": Kind(Contact, "PROFILE_CHANGE", start_contact, apply_contact),
     "password": Kind(Password, "PROFILE_CHANGE", start_password, apply_password),
+    "ladder": Kind(LadderChange, "PROFILE_CHANGE", start_ladder, apply_ladder),
     "device": Kind(Device, "DEVICE_BINDING", start_device,
                    lambda c, a: c["devices"].append(a["params"]["deviceId"]), needs_trusted_device=False),
 }

@@ -231,4 +231,24 @@ class BehaviourLogicTest {
         assertTrue(com.adaptivemfa.app.logic.setupReason("NOT_ENOUGH_USABLE_SAMPLES").contains("autocorrect"))
         assertTrue(com.adaptivemfa.app.logic.setupReason("LIVENESS_NOT_ESTABLISHED").contains("light"))
     }
+
+    @Test fun theLadderOrderKeepsTheCustomersPicksThenTheRestAndNeverTheCode() {
+        assertEquals(listOf("VOICE", "FACE", "UEBA"), com.adaptivemfa.app.logic.orderedWays(listOf("OTP", "VOICE", "FACE"), listOf("FACE", "UEBA", "VOICE")))
+        assertEquals(listOf("FACE"), com.adaptivemfa.app.logic.orderedWays(listOf("VOICE"), listOf("FACE")))   // a way no longer picked drops out
+    }
+
+    @Test fun movingAWayUpOrDownSwapsItWithItsNeighbourAndStopsAtTheEnds() {
+        val ways = listOf("FACE", "VOICE", "UEBA")
+        assertEquals(listOf("VOICE", "FACE", "UEBA"), com.adaptivemfa.app.logic.moved(ways, 1, -1))
+        assertEquals(listOf("FACE", "UEBA", "VOICE"), com.adaptivemfa.app.logic.moved(ways, 1, 1))
+        assertEquals(ways, com.adaptivemfa.app.logic.moved(ways, 0, -1))
+        assertEquals(ways, com.adaptivemfa.app.logic.moved(ways, 2, 1))
+    }
+
+    @Test fun anExtraChosenOnALowerLevelIsOnForEveryLevelAbove() {
+        val extras = mapOf("LOW" to listOf("UEBA"), "MEDIUM" to listOf("VOICE"), "HIGH" to emptyList())
+        assertEquals(setOf("UEBA"), com.adaptivemfa.app.logic.extrasFor(extras, "LOW"))
+        assertEquals(setOf("UEBA", "VOICE"), com.adaptivemfa.app.logic.extrasFor(extras, "MEDIUM"))
+        assertEquals(setOf("UEBA", "VOICE"), com.adaptivemfa.app.logic.extrasFor(extras, "HIGH"))
+    }
 }

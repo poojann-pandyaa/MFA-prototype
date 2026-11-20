@@ -67,7 +67,7 @@ function pick(name) {
   if (!state.signedIn) return PUBLIC.has(name) ? name : "welcome";
   const me = state.me;
   if (me.frozen) return "frozen";
-  if (me.protection.have.length < 2) return "setup";
+  if (me.protection.have.length < 2) return name === "ladder" ? "ladder" : "setup";
   if (!me.deviceTrusted && !DEVICE_OK.has(name)) return "device";
   if (!name || PUBLIC.has(name) || name === "setup" || name === "frozen" || (name === "device" && me.deviceTrusted)) return "home";
   return name;

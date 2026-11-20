@@ -130,18 +130,27 @@ fun SignUpScreen(vm: AppViewModel) {
 fun SetupScreen(vm: AppViewModel) {
     val me = vm.me
     val byEmail = me?.codeTo?.contains("@") == true
+    // the ways picked on the ladder screen at sign-up, or the face alone when the bank does not offer a choice
+    val chose = vm.setupWays.isNotEmpty()
+    val ways = if (chose) vm.setupWays else listOf("FACE")
+    val next = ways.firstOrNull { !vm.enrolled(it) } ?: "FACE"
+    val names = mapOf("FACE" to "face", "VOICE" to "voice", "UEBA" to "typing")
+    val subs = mapOf("FACE" to "Five quick pictures, about 30 seconds", "VOICE" to "Read three short sentences", "UEBA" to "Type a phrase a few times")
     Page(scroll = true) {
-        TopBar(label = "Step 1 of 2 · about 1 minute")
-        StepsBar(1, 2)
+        TopBar(label = if (chose) "Step 2 of 3 · about 1 minute" else "Step 1 of 2 · about 1 minute")
+        if (chose) StepsBar(2, 3) else StepsBar(1, 2)
         H1("Let's protect your account")
-        Lede("Two things, then you can start banking. We'll only ask for a check when a payment looks unusual.")
+        Lede("A few things, then you can start banking. We'll only ask for a check when a payment looks unusual.")
         Messages(vm)
-        ListCard(listOf(
-            { Item({ Tile(if (byEmail) "mail" else "phone") }, if (byEmail) "Codes by email" else "SMS codes", { SubText("Sent to ${me?.codeTo ?: ""}") }, { Chip("Ready", "ok") }) },
-            { Item({ Tile("face") }, "Your face", { SubText("Five quick pictures, about 30 seconds") }, { Chip("Next") }) },
-        ))
-        Note("brand", "lock", "Your photos never reach the bank. Only an encrypted template is kept, and Demo Bank will delete it if you ask.")
-        Btn("Set up my face", busy = vm.busy) { vm.startFaceSetup() }
+        val rows = mutableListOf<@Composable () -> Unit>(
+            { Item({ Tile(if (byEmail) "mail" else "phone") }, if (byEmail) "Codes by email" else "SMS codes", { SubText("Sent to ${me?.codeTo ?: ""}") }, { Chip("Ready", "ok") }) })
+        ways.forEach { f ->
+            rows += { Item({ Tile(if (f == "FACE") "face" else if (f == "VOICE") "mic" else "keyboard") }, "Your ${names[f]}", { SubText(subs[f] ?: "") },
+                { if (vm.enrolled(f)) Chip("Ready", "ok") else Chip("Next") }) }
+        }
+        ListCard(rows)
+        Note("brand", "lock", "Your photos and recordings never reach the bank. Only an encrypted template is kept, and Demo Bank will delete it if you ask.")
+        Btn("Set up my ${names[next]}", busy = vm.busy) { vm.startSetup(next) }
         Muted("You'll confirm your consent on the next screen. You can also do this later from Profile.", small = true, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         LinkText("Not now", modifier = Modifier.align(Alignment.CenterHorizontally)) { vm.go(Screen.Home) }
     }

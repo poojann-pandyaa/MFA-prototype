@@ -112,10 +112,32 @@ const val SLIDE_CONFIRM_AT = 0.9f
 
 fun slideCompleted(progress: Float): Boolean = progress >= SLIDE_CONFIRM_AT
 
+// ---------------------------------------------------------------- the customer's own check ladder (same rules as the web bank)
+
+val LADDER_LEVELS = listOf("LOW" to "Everyday", "MEDIUM" to "Unusual", "HIGH" to "High risk")
+val CHECK_NAME = mapOf("OTP" to "Code", "DEVICE" to "Fingerprint", "UEBA" to "Typing", "FACE" to "Face", "VOICE" to "Voice")
+
+/** The ways in the customer's order, then any they haven't placed yet. The code is always asked first, so it is not in here. */
+fun orderedWays(order: List<String>, ways: List<String>): List<String> {
+    val placed = order.filter { it in ways && it != "OTP" }.distinct()
+    return placed + ways.filter { it !in placed }
+}
+
+/** Swaps the way at [i] with its neighbour [by] places away (-1 up, +1 down); out of range leaves it as it is. */
+fun moved(ways: List<String>, i: Int, by: Int): List<String> {
+    val j = i + by
+    if (i !in ways.indices || j !in ways.indices) return ways
+    return ways.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }
+}
+
+/** What is on for [level]: a check chosen on a lower level is on for every level above it (the ladder only climbs). */
+fun extrasFor(extras: Map<String, List<String>>, level: String): Set<String> =
+    LADDER_LEVELS.map { it.first }.let { all -> all.take(all.indexOf(level) + 1) }.flatMap { extras[it] ?: emptyList() }.toSet()
+
 /** What the customer is told once a request is cancelled; the kind decides whether money was involved. */
 fun cancelledNotice(kind: String?): String = when (kind) {
     "device" -> "Cancelled. This phone is not verified yet."
-    "nocheck", "helper" -> "Cancelled. Nothing was changed."
+    "nocheck", "helper", "ladder" -> "Cancelled. Nothing was changed."
     else -> "Payment cancelled. Nothing was sent."
 }
 
@@ -142,6 +164,10 @@ fun noCheckOutcome(rupees: String, waitingHours: Long?): Outcome =
         "No extra checks up to $rupees a day will start in about ${maxOf(1, waitingHours)} hours. Until then your current setting stays. We wait before raising it to keep your account safe.")
     else Outcome("ok", "shieldCheck", "No extra checks up to $rupees a day",
         "Payments within this to people you've paid before, from this phone, skip the extra checks. New payees, new phones and anything unusual are still checked.")
+
+/** A change to the customer's own checks that removed one: what is added starts now, what is removed after the bank's wait. */
+fun ladderOutcome(): Outcome = Outcome("ok", "shieldClock", "Your extra checks are saved",
+    "Anything you added starts now. Anything you removed starts later: we wait before taking a check away to keep your account safe.")
 
 fun deviceOutcome(): Outcome = Outcome("ok", "phone", "This phone is verified", "You can bank from it now. If you didn't do this, change your password and call us.")
 
