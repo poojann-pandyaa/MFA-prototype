@@ -185,8 +185,9 @@ _known: dict = {"devices": set(), "payees": set()}
 def learn_known(s, tenant) -> None:
     from sqlalchemy import select
     from amfa.core.context_builder import device_key, payee_key
-    _known["devices"] = {device_key(tenant.id, d) for p in P.PERSONAS for d in p.devices}
-    _known["payees"] = {payee_key(tenant.id, x.ref) for p in P.PERSONAS for x in p.payees}
+    everyone = P.PERSONAS + P.SHOWCASE
+    _known["devices"] = {device_key(tenant.id, d) for p in everyone for d in p.devices}
+    _known["payees"] = {payee_key(tenant.id, x.ref) for p in everyone for x in p.payees}
 
 
 def markdown(rows: list[Row], title: str = "Regression report") -> str:
