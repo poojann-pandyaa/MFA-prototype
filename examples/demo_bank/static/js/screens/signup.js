@@ -53,7 +53,7 @@ export function render(root) {
         username: values.username,
         password: values.password, deviceId: currentDevice() });
       await refresh();
-      go("setup");
+      go("ladder");
     } catch (err) {
       formError.textContent = err.message;
       submit.disabled = false;

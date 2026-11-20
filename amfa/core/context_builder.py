@@ -13,7 +13,7 @@ from sqlalchemy import select
 from amfa.common import crypto, geo
 from amfa.common.contract import FAILED, SPOOF_DETECTED
 from amfa.common.crypto import keyed_hash
-from amfa.core import bypass, db, factors, helpers, payee_reputation, peers, phase
+from amfa.core import bypass, db, factors, helpers, ladder, payee_reputation, peers, phase
 from amfa.engine.context import (Band, BehaviouralCtx, Capability, Context, DeviceCtx, Enrollment,
                                  Policy, Segment, TransactionCtx, TxnType)
 from amfa.engine.policy import TenantPolicy
@@ -256,6 +256,10 @@ def assemble(s, tenant: db.Tenant, customer: db.Customer, txn_id: str, t: TxnInp
         floor, org = policy.derive(t.type, Band.MEDIUM, t.amount_minor, t.currency, segment, new_payee)
         ctx.policy.actionFloor, ctx.org = floor, org
         derived["routine"] = True
+    mine = ladder.for_engine(s, customer.id, policy, now)
+    if mine:
+        ctx.policy.customerExtras, ctx.policy.customerOrder = mine["extras"], mine["order"]
+        ctx.policy.preferBiometric = mine["preferBiometric"]
     exposure = risk_features.exposure_24h(cur, history)
     ctx.transaction.exposureBand = policy.band_for(int(round(exposure * 100)), t.currency)
     ctx.transaction.exposureMinor = int(round(exposure * 100))

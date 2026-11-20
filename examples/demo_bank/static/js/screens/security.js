@@ -61,6 +61,8 @@ export function render(root) {
     list(ways),
     h("div", { class: "section-label", text: "Account" }),
     list([
+      item({ lead: tile("shieldCheck", "grey"), title: "Your extra checks", sub: "The order we ask in, and extras for riskier moments",
+        chevron: true, onClick: () => go("ladder") }),
       item({ lead: tile("laptop", "grey"), title: "Trusted devices", sub: `This device${me.devices > 1 ? ` and ${me.devices - 1} more` : ""}` }),
       item({ lead: tile("send", "grey"), title: "Daily limit", sub: `${rupees(me.dailyLimit)} a day`, chevron: true, onClick: () => go("limit") }),
       item({ lead: tile("phone", "grey"), title: "Mobile and email", sub: [me.phone ? `+91 ${me.phone}` : null, me.email].filter(Boolean).join(" · ") || "Not set",

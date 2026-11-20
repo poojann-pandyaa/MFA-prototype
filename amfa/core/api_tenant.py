@@ -16,7 +16,7 @@ from amfa import config
 from amfa.common import crypto
 from amfa.common.contract import ID_PATTERN
 from amfa.common.web import ApiError
-from amfa.core import audit, bypass, db, factors, helpers, learning_store, orchestrator, peers, phase, proofs, webhooks
+from amfa.core import audit, bypass, db, factors, helpers, ladder, learning_store, orchestrator, peers, phase, proofs, webhooks
 from amfa.core.auth import TenantCaller, require_scope
 from amfa.core.context_builder import TxnInput, assemble, device_key
 from amfa.core.context_builder import payee_key as context_builder_payee_key
@@ -162,6 +162,13 @@ class SetBypass(Strict):
     transactionId: str = Field(max_length=40)
 
 
+class SetLadder(Strict):
+    extras: dict[Literal["LOW", "MEDIUM", "HIGH"], list[str]] = Field(default_factory=dict)
+    order: list[str] = Field(default_factory=list, max_length=5)
+    preferBiometric: Optional[Literal["FACE", "VOICE"]] = None
+    transactionId: Optional[str] = Field(default=None, max_length=40)
+
+
 @router.get("/payees/reputation")
 def payee_reputation_view(payeeRef: str = Query(pattern=ID_PATTERN),
                           caller: TenantCaller = Depends(require_scope("transactions:read"))):
@@ -256,6 +263,32 @@ def delete_bypass(user_id: str, caller: TenantCaller = Depends(require_scope("us
     with db.session() as s:
         out = bypass.clear(s, _customer(s, caller.tenant.id, user_id), policy, time.time())
     audit.record(f"apikey:{caller.key_id}", "customer.bypass_limit_removed", user_id, {}, caller.tenant.id)
+    return out
+
+
+@router.get("/users/{user_id}/check-ladder")
+def get_ladder(user_id: str, caller: TenantCaller = Depends(require_scope("users:read"))):
+    policy = TenantPolicy.model_validate(caller.tenant.policy)
+    with db.session() as s:
+        return ladder.view(s, _customer(s, caller.tenant.id, user_id).id, policy, time.time())
+
+
+@router.put("/users/{user_id}/check-ladder")
+def put_ladder(user_id: str, body: SetLadder, caller: TenantCaller = Depends(require_scope("users:write"))):
+    """The customer's own extra checks per risk band, their order, and face or voice. Adding is immediate; removing a check needs
+    a verified PROFILE_CHANGE transaction and waits out the bank's cooling-off. See amfa/core/ladder.py."""
+    policy = TenantPolicy.model_validate(caller.tenant.policy)
+    with db.session() as s:
+        c = _customer(s, caller.tenant.id, user_id)
+        txn = None
+        if body.transactionId:
+            txn = s.get(db.Transaction, body.transactionId)
+            if txn is None or txn.tenant_id != caller.tenant.id:
+                raise ApiError(404, "TXN_NOT_FOUND", "no such transaction")
+        out = ladder.set_ladder(s, c, policy, body.model_dump(exclude={"transactionId"}), txn, time.time())
+    audit.record(f"apikey:{caller.key_id}", "customer.check_ladder", user_id,
+                 {"extras": out["extras"], "order": out["order"], "preferBiometric": out["preferBiometric"],
+                  "pending": out["pending"], "transactionId": body.transactionId}, caller.tenant.id)
     return out
 
 

@@ -179,6 +179,11 @@ class Policy(BaseModel):
     bandState: Optional[str] = None
     # for a band on MODEL, the risk model version it was approved on: it is trusted only if that is the version scoring the payment
     bandModelVersion: Optional[str] = None
+    # the customer's own check ladder (amfa/core/ladder.py): extra checks per risk band (LOW, MEDIUM, HIGH), the order they want
+    # to be asked in, and face or voice when either would do. Add-only: it never removes a check anything else asked for.
+    customerExtras: dict[str, list[Factor]] = Field(default_factory=dict)
+    customerOrder: list[Factor] = Field(default_factory=list)
+    preferBiometric: Optional[Factor] = None
 
 
 class Context(BaseModel):
@@ -220,6 +225,8 @@ class Plan(BaseModel):
     bandState: Optional[str] = None                                  # the band's state this payment was decided under
     bandRulesAdded: list[Factor] = Field(default_factory=list)       # checks the rules added while the band is not on the model
     orgAdded: list[Factor] = Field(default_factory=list)
+    customerAdded: list[Factor] = Field(default_factory=list)      # extras the customer asked for on this risk band
+    customerDropped: list[Factor] = Field(default_factory=list)    # extras they asked for that can't run here (skipped, never held)
     agentAdded: list[Factor] = Field(default_factory=list)
     agentCapped: list[Factor] = Field(default_factory=list)
     agentError: Optional[str] = None

@@ -91,6 +91,35 @@ data class ActivityItem(
     val helperCode: String? = null,
 )
 
+/** What the customer chooses: extra checks per risk level (LOW, MEDIUM, HIGH), the order they're asked in, face or voice. */
+data class LadderChoice(val extras: Map<String, List<String>>, val order: List<String>, val preferBiometric: String?) {
+    fun json(): JSONObject = JSONObject()
+        .put("extras", JSONObject().also { o -> extras.forEach { (b, l) -> o.put(b, JSONArray(l)) } })
+        .put("order", JSONArray(order)).put("preferBiometric", preferBiometric ?: JSONObject.NULL)
+}
+
+/** The customer's saved ladder and what the bank allows. [bankMinimum] is what each level always asks for, shown as locked. */
+data class LadderView(
+    val enabled: Boolean,
+    val choice: LadderChoice,
+    val bankMinimum: Map<String, List<String>>,
+    val allowed: List<String>,
+    val maxExtrasPerBand: Int,
+    /** When a change that removes a check starts (seconds since 1970), or null when nothing is waiting. */
+    val pendingFrom: Double?,
+)
+
+fun parseLadder(j: JSONObject): LadderView {
+    fun levels(o: JSONObject?) = listOf("LOW", "MEDIUM", "HIGH").associateWith { o?.texts(it) ?: emptyList() }
+    return LadderView(
+        enabled = j.optBoolean("enabled", false),
+        choice = LadderChoice(levels(j.optJSONObject("extras")), j.texts("order"), j.optNullable("preferBiometric")),
+        bankMinimum = levels(j.optJSONObject("bankMinimum")), allowed = j.texts("allowed"),
+        maxExtrasPerBand = j.optInt("maxExtrasPerBand", 2),
+        pendingFrom = if (j.isNull("pendingFrom")) null else j.optDouble("pendingFrom"),
+    )
+}
+
 /** Where AMFA's own API lives for one approval or one enrolment, and the single-use token for it. */
 data class AmfaLink(val base: String, val token: String)
 
@@ -209,6 +238,14 @@ class BankApi(
 
     fun startBill(billerRef: String, amountRupees: Double) =
         start("bill", JSONObject().put("billerRef", billerRef).put("amountRupees", amountRupees))
+
+    fun ladder(): LadderView = parseLadder(call(http, "GET", url("/api/check-ladder")))
+
+    /** Adding checks or reordering saves at once. A change that takes a check away throws ApiException(409, "needs-checks"):
+     *  run [startLadder] instead, a checked account change like a payment. */
+    fun saveLadder(c: LadderChoice): LadderView = parseLadder(call(http, "PUT", url("/api/check-ladder"), c.json()))
+
+    fun startLadder(c: LadderChoice) = start("ladder", c.json())
 
     /** Sets the customer's own no-extra-check limit. It is a checked account change, like a payment: AMFA decides the checks. */
     fun startNoCheck(rupees: Double) = start("nocheck", JSONObject().put("limitRupees", rupees))

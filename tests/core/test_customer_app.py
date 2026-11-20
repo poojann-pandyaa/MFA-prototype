@@ -1333,3 +1333,76 @@ def test_two_real_spoof_warnings_in_one_payment_still_block_it(stack, app, monke
         voice = next(i for i in sess.checklist if i["factor"] == "VOICE")
         assert voice["status"] != "PASSED" and voice["result"]["failureReason"] == "REPEATED_PAD_ADVISORIES"
     assert app.post(f"/api/actions/{started['action']['id']}/complete").json()["action"]["status"] != "DONE"
+
+
+# ---- the customer's own check ladder -----------------------------------------------------------------------------------
+
+def _ladder_policy(stack, **cl):
+    with db.session() as s:
+        t = s.get(db.Tenant, stack.tenant["id"])
+        t.policy = {**(t.policy or {}), "customerLadder": cl}
+
+
+@pytest.fixture
+def ladder_on(stack):
+    _ladder_policy(stack, enabled=True, coolingOffHours=24)
+    yield
+    _ladder_policy(stack, enabled=False)
+
+
+def _verified_once(stack, app):
+    """A customer past sign-up: one verified payment, so the sign-up exemption no longer applies."""
+    pay = act(app, "transfer", payeeRef="BEN-42", amountRupees=10).json()
+    verify(stack, pay["challengeUrl"])
+    app.post(f"/api/actions/{pay['action']['id']}/complete").raise_for_status()
+
+
+def test_a_ladder_chosen_at_sign_up_applies_to_the_next_payment(stack, app, ladder_on):
+    LEVEL["now"] = "T0"
+    r = app.put("/api/check-ladder", json={"extras": {"LOW": ["VOICE"]}, "order": ["VOICE"]})
+    assert r.status_code == 200, r.text
+    got = r.json()
+    assert got["extras"] == {"LOW": ["VOICE"], "MEDIUM": ["VOICE"], "HIGH": ["VOICE"]}   # the ladder only climbs
+    assert got["bankMinimum"]["LOW"] == ["OTP"]
+    action = act(app, "transfer", payeeRef="BEN-42", amountRupees=10).json()["action"]
+    assert "voice check" in action["checks"]
+
+
+def test_adding_is_immediate_but_removing_needs_checks_and_waits(stack, app, ladder_on):
+    _verified_once(stack, app)
+    assert app.put("/api/check-ladder", json={"extras": {"MEDIUM": ["VOICE"]}}).status_code == 200
+    r = app.put("/api/check-ladder", json={"extras": {}})
+    assert r.status_code == 409 and r.json()["detail"] == "needs-checks"
+    started = act(app, "ladder", extras={"HIGH": ["FACE"]})
+    assert started.status_code == 201, started.text
+    verify(stack, started.json()["challengeUrl"])
+    done = app.post(f"/api/actions/{started.json()['action']['id']}/complete").json()["action"]
+    assert done["status"] == "DONE", done["detail"]
+    view = app.get("/api/check-ladder").json()
+    assert view["extras"]["MEDIUM"] == ["VOICE"] and view["extras"]["HIGH"] == ["VOICE", "FACE"]   # the addition is in force now
+    assert view["pending"]["extras"]["MEDIUM"] == [] and view["pendingFrom"] - time.time() > 23 * 3600
+
+
+def test_a_ladder_approval_cannot_be_used_twice(stack, app, ladder_on):
+    _verified_once(stack, app)
+    app.put("/api/check-ladder", json={"extras": {"LOW": ["FACE"]}}).raise_for_status()
+    started = act(app, "ladder", extras={})
+    verify(stack, started.json()["challengeUrl"])
+    app.post(f"/api/actions/{started.json()['action']['id']}/complete").raise_for_status()
+    with db.session() as s:
+        used = _txn(s, started.json()["action"]["id"]).id
+    with pytest.raises(stack.bank.AmfaError) as e:
+        stack.bank.AMFA.request("PUT", f"/v1/users/{stack.bank.CUSTOMERS[app.user]['amfaUser']}/check-ladder",
+                                {"extras": {}, "preferBiometric": "VOICE", "transactionId": used})
+    assert e.value.code == "LADDER_NOT_AUTHORISED"
+
+
+def test_a_bank_that_has_not_turned_it_on_refuses_it(stack, app):
+    _ladder_policy(stack, enabled=False)
+    r = app.put("/api/check-ladder", json={"extras": {"LOW": ["VOICE"]}})
+    assert r.status_code == 409
+
+
+def test_too_many_extras_are_refused(stack, app, ladder_on):
+    r = app.put("/api/check-ladder", json={"extras": {"LOW": ["FACE"], "MEDIUM": ["VOICE"], "HIGH": ["UEBA"]}})
+    assert r.status_code == 422 and "at most 2" in r.json()["detail"]
