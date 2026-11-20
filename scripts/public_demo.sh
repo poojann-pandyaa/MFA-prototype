@@ -59,6 +59,10 @@ with db.session() as s:
     t = s.execute(select(db.Tenant).where(db.Tenant.slug == os.environ["AMFA_TENANT_SLUG"])).scalars().one()
     p = dict(t.policy)
     p["allowedEmbedOrigins"] = (["$BANK"] + [o for o in p.get("allowedEmbedOrigins", []) if "trycloudflare.com" not in o])[:10]
+    # the Android app makes a key in the phone at sign-up and proves it with the fingerprint or screen lock (the DEVICE check); if the bank
+    # does not permit it, nothing can prove the key and every payment from that phone goes to review
+    if "DEVICE" not in p.get("permittedFactors", []):
+        p["permittedFactors"] = [*p.get("permittedFactors", []), "DEVICE"]
     t.policy = p
     flag_modified(t, "policy")
 PYEOF

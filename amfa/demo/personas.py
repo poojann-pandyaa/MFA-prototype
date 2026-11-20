@@ -64,6 +64,9 @@ class Persona:
     face: bool = False            # enrolled for a face check; only the regression gives these (a face can't be faked into the demo)
     voice: bool = False
     phone: str = "+919800000000"
+    no_check: float = 0.0         # the customer's own "no extra checks up to this many rupees a day", already set
+    helper: str = ""              # a family member's phone (device id) already registered as a helper
+    helper_name: str = ""         # what the customer called that helper
 
     @property
     def email(self) -> str:
@@ -117,8 +120,45 @@ PERSONAS: tuple[Persona, ...] = (
 )
 
 
+# Extra accounts for a showcase (`scripts/seed_demo.py --showcase`). Kept out of PERSONAS so the regression matrix and its tests are unchanged.
+SHOWCASE: tuple[Persona, ...] = (
+    Persona("nisha", "Nisha Menon", "Night-shift nurse: pays between 9 pm and 5 am. A 3 am payment is ordinary for Nisha and would be "
+            "a warning sign for Asha.", "STANDARD", 800,
+            (_p("BEN-NISHA1", "Hostel Mess", "7301", 600, 4), _p("BEN-NISHA2", "Night Pharmacy", "7302", 500, 3),
+             _p("BEN-NISHA3", "Rina Menon", "7303", 700, 1)),
+            ("android_nisha_phone",), 6, 700, 0.6, (21, 29), balance=90_000, typing=True),
+    Persona("lakshmi", "Lakshmi Narayanan", "Retired teacher with her controls already on: no extra checks up to Rs 3,000 a day, and Kiran's "
+            "phone registered as her family helper.", "SENIOR", 3000,
+            (_p("BEN-LAKSH1", "Corner Grocer", "8801", 900, 4), _p("BEN-LAKSH2", "Temple Trust", "8802", 800, 1),
+             _p("BEN-LAKSH3", "Arjun Narayanan", "8803", 1000, 1)),
+            ("android_lakshmi_phone",), 3, 1200, 0.5, (9, 17), balance=400_000, typing=True,
+            no_check=3_000, helper="android_kiran_phone", helper_name="Kiran"),
+    Persona("pooja", "Pooja Bhat", "Boutique owner who pays her tailor every few days. This morning the bank's mule-account list flagged "
+            "the tailor's account.", "STANDARD", 1000,
+            (_p("BEN-POOJA1", "Stitch & Style Tailors", "4410", 500, 5, flag=True), _p("BEN-POOJA2", "Fabric Mart", "4411", 450, 3),
+             _p("BEN-POOJA3", "Courier Hub", "4412", 400, 2)),
+            ("android_pooja_phone",), 6, 4000, 0.6, (10, 19), balance=600_000, typing=True),
+    Persona("zoya", "Zoya Khan", "College student: a dozen small payments a week (canteen, autos, a friend) and a mobile bill every month.",
+            "STANDARD", 400,
+            (_p("BEN-ZOYA1", "Campus Canteen", "3501", 300, 5), _p("BEN-ZOYA2", "Auto Stand", "3502", 250, 3), _p("BEN-ZOYA3", "Sana Khan", "3503", 300, 2)),
+            ("android_zoya_phone",), 12, 80, 0.5, (10, 23), recurring=(("BILL-MOBILE", 299, 3),), balance=6_000, typing=True),
+    Persona("farhan", "Farhan Sheikh", "Runs a small factory: eight employees are paid on the 28th, suppliers every week. Payroll day is "
+            "busy and ordinary; the same amount to a stranger is not.", "STANDARD", 1500,
+            (_p("BEN-FARHAN1", "Steel Traders", "9101", 800, 4), _p("BEN-FARHAN2", "Freight Lines", "9102", 700, 3),
+             *(_p(f"BEN-STAFF{i}", name, f"92{i:02d}", 700 - i * 40, 0) for i, name in enumerate(
+                 ["Ramesh Kumar", "Sunita Devi", "Joseph D'Souza", "Anwar Ali", "Kavita Joshi", "Mohan Lal", "Geeta Nair", "Salim Khan"], 1))),
+            ("android_farhan_phone",), 5, 6000, 0.5, (10, 19), balance=1_200_000, typing=True,
+            recurring=tuple((f"BEN-STAFF{i}", amt, 28) for i, amt in enumerate([31_000, 24_500, 28_000, 22_000, 26_500, 19_000, 33_000, 21_500], 1))),
+)
+
+
+# The five accounts of a short live demo (`scripts/seed_demo.py --presentation`): one calm baseline and four different kinds of threat.
+# They are seeded with a past but without a typing template, so the presenter enrols their own face, voice and typing from the app.
+PRESENTATION = ("asha", "kiran", "nisha", "pooja", "vikram")
+
+
 def persona(username: str) -> Persona:
-    return next(p for p in PERSONAS if p.username == username)
+    return next(p for p in PERSONAS + SHOWCASE if p.username == username)
 
 
 @dataclass
@@ -191,6 +231,13 @@ def seed_amfa(s, tenant: db.Tenant, p: Persona, *, now: Optional[float] = None, 
     s.add(db.Customer(id=cid, tenant_id=tenant.id, external_ref=f"CUST-{p.username}", segment=p.segment, contact_sealed=contact,
                       created_at=now - p.account_age_days * DAY, last_verified_at=(txns[-1].at if txns else now - DAY),
                       verified_count=len(txns), hour_histogram=hist))
+    s.flush()      # the rows below point at the customer
+    if p.helper:   # the family member's phone: verified by the bank two days ago, registered as a helper (no cooling-off left)
+        s.add(db.Device(customer_id=cid, device_key=device_key(tenant.id, p.helper), first_seen=now - 2 * DAY, last_seen=now - DAY, verified_count=1))
+        s.add(db.TrustedHelper(id=f"hlp_demo_{p.username}", customer_id=cid, label=p.helper_name or "Family", device_key=device_key(tenant.id, p.helper),
+                               created_at=now - 2 * DAY, active_from=now - 2 * DAY))
+    if p.no_check:
+        s.add(db.BypassLimit(customer_id=cid, limit_minor=int(p.no_check * 100)))
     nets = {geo.locate(ip).network for ip in home_ips}
     first = txns[0].at if txns else now - p.account_age_days * DAY
     for i, dev in enumerate(p.devices):
@@ -206,7 +253,7 @@ def seed_amfa(s, tenant: db.Tenant, p: Persona, *, now: Optional[float] = None, 
         s.add(db.Transaction(
             id=f"txn_demo_{p.username}_{i:04d}", tenant_id=tenant.id, customer_id=cid, external_id=f"demo-{p.username}-{i}",
             idempotency_key=f"demo-{p.username}-{i}", request_hash="demo", type=t.kind, amount_minor=int(t.amount * 100),
-            currency="INR", payee_ref=t.payee, channel="MOBILE", status="AUTHORIZED",
+            currency="INR", payee_ref=t.payee, channel="MOBILE", status="CONSUMED",
             facts={"payeeKey": pk, "deviceKey": device_key(tenant.id, t.device), "network": net, "placeKey": None,
                    "locationKey": f"net:{net}"},
             created_at=t.at, updated_at=t.at))
@@ -246,7 +293,9 @@ def bank_account(p: Persona, customer_id: str, password_hash: str, *, now: Optio
             "dailyLimit": 200_000_00 if p.segment != "PREMIUM" else 1_000_000_00, "sent": {"day": datetime.fromtimestamp(now, TZ).date().isoformat(), "minor": sent_today},
             "payees": {x.ref: {"name": x.name, "display": x.display, "createdAt": now - x.age_days * DAY,
                                **({"riskFlag": True} if x.risk_flag else {})} for x in p.payees},
-            "devices": list(p.devices) + list(home_devices), "events": {}, "activity": activity, "createdAt": now - p.account_age_days * DAY}
+            "devices": list(p.devices) + ([p.helper] if p.helper else []) + list(home_devices), "events": {}, "activity": activity,
+            "noCheck": {"limit": int(p.no_check * 100), "pending": None, "pendingFrom": None} if p.no_check else None,
+            "createdAt": now - p.account_age_days * DAY}
 
 
 # ---------------------------------------------------------------- situations
@@ -257,7 +306,7 @@ class Scenario:
     name: str
     amount: float                         # rupees
     payee: str = "usual"                  # a payee ref the customer already pays, "usual" for their most-paid one, or "new"
-    device: str = "usual"                 # "usual" or "new"
+    device: str = "usual"                 # "usual", "new" or "helper" (the family member's registered phone)
     hour: Optional[int] = None            # local hour; None keeps the customer's usual
     events: dict = field(default_factory=dict)      # accountEvents: simChangedAt / contactChangedAt / passwordResetAt (seconds ago)
     kind: str = "TRANSFER"
