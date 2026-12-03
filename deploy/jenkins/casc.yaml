@@ -1,0 +1,48 @@
+jenkins:
+  systemMessage: "Adaptive MFA CI. Builds run on this controller; the work happens in containers."
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    globalMatrix:
+      entries:
+        - user:
+            name: admin
+            permissions:
+              - Overall/Administer
+        # anonymous: no entry, so no access at all
+
+unclassified:
+  location:
+    url: http://172.16.203.75:8080/
+
+jobs:
+  - script: >
+      multibranchPipelineJob('amfa') {
+        displayName('amfa')
+        branchSources {
+          git {
+            id('amfa-git')
+            remote('https://github.com/poojann-pandyaa/MFA-prototype.git')
+          }
+        }
+        factory {
+          workflowBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(10)
+          }
+        }
+        triggers {
+          periodicFolderTrigger {
+            interval('2m')
+          }
+        }
+      }

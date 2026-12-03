@@ -1,0 +1,19 @@
+# Installed by jenkins-plugin-cli at image build. Latest versions: pin them (id:version) for reproducible builds.
+workflow-aggregator
+git
+github-branch-source
+pipeline-stage-view
+pipeline-graph-view
+junit
+timestamper
+ws-cleanup
+build-timeout
+lockable-resources
+configuration-as-code
+job-dsl
+credentials
+credentials-binding
+matrix-auth
+docker-workflow
+pipeline-utility-steps
+antisamy-markup-formatter

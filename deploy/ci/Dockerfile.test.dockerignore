@@ -1,0 +1,25 @@
+# Used only for deploy/ci/Dockerfile.test (BuildKit reads <Dockerfile>.dockerignore). The repo-root .dockerignore drops tests/,
+# which this image needs.
+.git
+.venv
+.claude
+.superpowers
+.env
+deploy/.env
+data
+mfa-android
+demopay
+backend
+frontend
+docs
+**/node_modules
+**/__pycache__
+**/*.pyc
+.pytest_cache
+**/*.db
+**/*.db-wal
+**/*.db-shm
+# models: only the tracked face files (test_pad.py needs them); weights that are fetched or trained stay out
+models/*
+!models/face
+models/face/face_*.onnx
