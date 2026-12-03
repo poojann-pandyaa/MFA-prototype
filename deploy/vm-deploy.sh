@@ -98,6 +98,11 @@ fi
 say "waiting for the TLS certificate"
 for _ in $(seq 60); do curl -fs$K -o /dev/null "https://$AMFA_DOMAIN/healthz" && break; sleep 5; done
 
+if [ -n "$K" ]; then   # self-signed: hand Caddy's root certificate to the bank (and to you, for phones and browsers)
+  $C cp caddy:/data/caddy/pki/authorities/local/root.crt deploy/caddy-root.crt
+  chmod 644 deploy/caddy-root.crt
+fi
+
 say "starting the demo bank and allowing it to embed the approval pages"
 $C up -d demo-bank
 sleep 5
