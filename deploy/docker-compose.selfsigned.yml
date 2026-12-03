@@ -1,0 +1,11 @@
+# Opt-in (AMFA_TLS=internal): for a VM with no public hostname. Caddy signs its own certificate, and the demo bank
+# trusts Caddy's root so it can still reach the core over https. Phones/browsers must install that root once:
+#   docker compose ... cp caddy:/data/caddy/pki/authorities/local/root.crt .
+services:
+  caddy:
+    volumes:
+      - ./Caddyfile.demo.internal:/etc/caddy/Caddyfile:ro
+  demo-bank:
+    environment:
+      SSL_CERT_FILE: /caddy-data/caddy/pki/authorities/local/root.crt
+    volumes: ["caddydata:/caddy-data:ro"]

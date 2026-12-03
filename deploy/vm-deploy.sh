@@ -2,6 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 C="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml -f deploy/docker-compose.vm.yml --env-file deploy/.env"
+# AMFA_TLS=internal: no public hostname, so Caddy signs its own certificate (remembered in deploy/.env for later deploys)
+K=""; if [ "${AMFA_TLS:-}" = internal ] || grep -qs '^AMFA_TLS=internal' deploy/.env; then
+  C="$C -f deploy/docker-compose.selfsigned.yml"; K="k"; AMFA_TLS=internal; fi
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
@@ -60,6 +63,7 @@ done
 # core fails any step that needs a code with "internal error". Added to a .env from before this too.
 grep -q '^AMFA_OTP_WEBHOOK_URL=' deploy/.env || echo 'AMFA_OTP_WEBHOOK_URL=http://172.30.0.20:8050/webhooks/otp' >> deploy/.env
 grep -q '^AMFA_OTP_WEBHOOK_SECRET=' deploy/.env || echo "AMFA_OTP_WEBHOOK_SECRET=$(python3 -c 'import secrets;print(secrets.token_urlsafe(36))')" >> deploy/.env
+[ "${AMFA_TLS:-}" != internal ] || grep -q '^AMFA_TLS=' deploy/.env || echo 'AMFA_TLS=internal' >> deploy/.env
 set -a; . deploy/.env; set +a
 [ -f deploy/demo-bank.env ] || install -m 600 /dev/null deploy/demo-bank.env
 
@@ -92,7 +96,7 @@ EOF
 fi
 
 say "waiting for the TLS certificate"
-for _ in $(seq 60); do curl -fs -o /dev/null "https://$AMFA_DOMAIN/healthz" && break; sleep 5; done
+for _ in $(seq 60); do curl -fs$K -o /dev/null "https://$AMFA_DOMAIN/healthz" && break; sleep 5; done
 
 say "starting the demo bank and allowing it to embed the approval pages"
 $C up -d demo-bank
@@ -117,7 +121,7 @@ EOF
 
 say "checks"
 for u in "https://$AMFA_DOMAIN/readyz" "https://$AMFA_DOMAIN/admin" "https://bank.$AMFA_DOMAIN/"; do
-  printf '  %s  %s\n' "$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$u")" "$u"
+  printf '  %s  %s\n' "$(curl -s$K -o /dev/null -m 20 -w '%{http_code}' "$u")" "$u"
 done
 $C ps --format 'table {{.Service}}\t{{.Status}}'
 cat <<EOF

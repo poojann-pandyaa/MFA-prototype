@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1.7
+# The test image: runs the same suite as .github/workflows/ci.yml, job "tests", with nothing installed on the host.
+#   docker build -f deploy/ci/Dockerfile.test -t amfa-ci:dev .      (context = repo root; ignore file: Dockerfile.test.dockerignore)
+#   docker run --rm amfa-ci:dev
+# Jenkins can override the command, e.g.  docker run --rm -v "$PWD/reports:/reports" amfa-ci:dev python -m pytest --junitxml=/reports/junit.xml
+ARG PYTHON_IMAGE=python:3.13-slim-bookworm
+FROM ${PYTHON_IMAGE}
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+# libgomp1: lightgbm and onnxruntime. nodejs: three test files run the browser JavaScript under node (they skip without it;
+# GitHub's runner has node, so install it to run the same tests).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgomp1 nodejs \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid 10001 ci \
+ && useradd --system --uid 10001 --gid ci --home-dir /app --shell /usr/sbin/nologin ci \
+ && mkdir -p /reports && chown ci:ci /reports
+WORKDIR /app
+
+# Same packages as ci.yml (no voice requirements: its tests use scripted models, so torch is not installed).
+# pytest is pinned as in requirements/dev.txt.
+COPY requirements/base.txt requirements/face.txt requirements/ueba.txt requirements/
+RUN pip install -r requirements/base.txt -r requirements/face.txt -r requirements/ueba.txt \
+    lightgbm==4.7.0 qrcode==8.2 pytest==9.1.1
+
+# Source last, so a code change does not reinstall the packages.
+# models/face: the tracked face model files, which test_pad.py loads (the ignore file drops everything else under models/).
+COPY --chown=ci:ci pyproject.toml ./
+COPY --chown=ci:ci amfa ./amfa
+COPY --chown=ci:ci sdk ./sdk
+COPY --chown=ci:ci examples ./examples
+COPY --chown=ci:ci scripts ./scripts
+COPY --chown=ci:ci tests ./tests
+COPY --chown=ci:ci models/face ./models/face
+USER ci
+CMD ["python", "-m", "pytest"]
