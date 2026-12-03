@@ -19,8 +19,8 @@ FROM base AS llama-build
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake \
  && rm -rf /var/lib/apt/lists/*
 # GGML_NATIVE=OFF alone still builds for AVX2/FMA/F16C, which crashes with an illegal instruction on older CPUs
-# (e.g. Sandy Bridge Xeons). Plain AVX/SSE runs everywhere, a little slower on new CPUs.
-ENV CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_AVX2=OFF -DGGML_AVX512=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF"
+# (e.g. Sandy Bridge Xeons); BMI2 shifts (shlx/sarx/shrx) crash them too. Plain AVX/SSE runs everywhere, a little slower on new CPUs.
+ENV CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_AVX2=OFF -DGGML_AVX512=OFF -DGGML_AVX_VNNI=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF"
 RUN pip wheel --wheel-dir /wheels llama_cpp_python==0.3.35
 
 FROM base AS core
