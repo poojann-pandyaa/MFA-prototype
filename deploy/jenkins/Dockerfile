@@ -1,7 +1,8 @@
 FROM jenkins/jenkins:lts-jdk21
 USER root
 
-# Docker CLI + compose plugin from Docker's official apt repo (the daemon is the host's, via the mounted socket)
+# Docker CLI + compose and buildx plugins from Docker's official apt repo (without buildx, `docker build` falls back to the
+# legacy builder, which ignores deploy/ci/Dockerfile.test.dockerignore) (the daemon is the host's, via the mounted socket)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl gnupg git bash python3 \
  && . /etc/os-release \
@@ -10,7 +11,7 @@ RUN apt-get update \
  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${ID} ${VERSION_CODENAME} stable" \
       > /etc/apt/sources.list.d/docker.list \
  && apt-get update \
- && apt-get install -y --no-install-recommends docker-ce-cli docker-compose-plugin \
+ && apt-get install -y --no-install-recommends docker-ce-cli docker-compose-plugin docker-buildx-plugin \
  && rm -rf /var/lib/apt/lists/*
 
 # jenkins gets the host's docker group id so it can use /var/run/docker.sock
