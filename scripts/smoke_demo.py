@@ -155,5 +155,27 @@ def main():
     return 1 if FAILS else 0
 
 
+def one_payment():
+    """The gate before production (--one): a new customer pays Rs100 through the bank's public address, AMFA verifies it with the
+    phone's key, and the bank debits exactly Rs100. Catches what /readyz cannot: the bank, the proxy, TLS and the bank-to-AMFA link."""
+    print("\nOne Rs100 payment")
+    user = f"ci{uuid.uuid4().hex[:8]}"
+    p = Phone(user, f"android_ci{uuid.uuid4().hex[:10]}")
+    r = p.c.post("/api/register", json={"username": user, "name": "CI Check", "password": "long-password-1", "phone": "+919812345678",
+                                        "email": f"{user}@example.com", "deviceId": p.device})
+    if check(r.status_code == 201, f"opens an account ({r.status_code})") and check(p.login("long-password-1").status_code < 300, "signs in") \
+            and check(p.enrol_key(), "hands AMFA the phone's key"):
+        before = p.me()["balance"]
+        d, status, checks = p.pay("BEN-42", 100)
+        check(d is not None and d["status"] == "DONE" and "Fingerprint or screen lock" in d["confirmedWith"],
+              f"pays, confirmed with the phone's key ({d and d['status']}, {d and d['confirmedWith']}, {checks})")
+        debited = before - p.me()["balance"]
+        check(debited == 100_00, f"the bank debited exactly Rs100 ({debited} paise)")
+        check(d is not None and any(a["id"] == d["id"] and a["status"] == "DONE" and a["amountMinor"] == 100_00
+                                    for a in p.c.get("/api/activity").json()["activity"]), "the bank recorded the payment")
+    print(f"\n{'all checks passed' if not FAILS else str(len(FAILS)) + ' checks failed'}")
+    return 1 if FAILS else 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(one_payment() if "--one" in sys.argv[1:] else main())
