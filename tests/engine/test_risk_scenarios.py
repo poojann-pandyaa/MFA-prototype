@@ -189,3 +189,6 @@ def test_the_look_alikes_of_repeating_payments_exist(rows):
 def test_exposure_includes_the_payment_itself(rows):
     assert all(r.exposure >= r.amount for r in rows if r.features["amount_log"] is not None)
     assert any(r.exposure > r.amount * 1.5 for r in rows)   # and the earlier payments of the day
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow

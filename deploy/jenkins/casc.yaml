@@ -16,6 +16,19 @@ jenkins:
               - Overall/Administer
         # anonymous: no entry, so no access at all
 
+# The pipeline's one credential: a fine-grained GitHub token for this repository only (Commit statuses: write, Actions: write), used to
+# post build results on commits and to start the Android release. Empty until GITHUB_TOKEN is set in deploy/jenkins/.env; the pipeline
+# then skips both, and still tests and deploys.
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: github-token
+              description: "GitHub: commit statuses and starting release.yml"
+              secret: "${GITHUB_TOKEN:-}"
+
 unclassified:
   location:
     url: http://172.16.203.75:8080/

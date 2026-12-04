@@ -271,3 +271,6 @@ def test_training_with_candidate_installs_the_new_version_and_leaves_the_active_
     out = train.run(customers=400, days=150, search=[train.SEARCH[0]], seeds=1, force=True, out_root=tmp_path, candidate=True)
     assert (tmp_path / "ACTIVE").read_text() == "risk-the-old-one"
     assert (tmp_path / "CANDIDATE").read_text() == out.name
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow
