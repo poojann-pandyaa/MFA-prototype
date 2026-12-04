@@ -59,8 +59,10 @@ def test_the_console_has_two_cases_to_decide_and_two_already_decided(seeded):
 
 def test_nothing_is_enrolled_that_the_presenter_is_to_enrol_themselves(seeded):
     s, tenant, _ = seeded
-    assert s.execute(select(func.count()).select_from(db.Enrollment)).scalar_one() == 0
-    assert s.execute(select(func.count()).select_from(db.TotpCredential)).scalar_one() == 0
+    # Scoped to this tenant: other tests in the suite share the database and leave their own enrolments behind.
+    mine = lambda m: select(func.count()).select_from(m).join(db.Customer, db.Customer.id == m.customer_id).where(db.Customer.tenant_id == tenant.id)
+    assert s.execute(mine(db.Enrollment)).scalar_one() == 0
+    assert s.execute(mine(db.TotpCredential)).scalar_one() == 0
 
 
 def test_the_history_shows_the_full_ladder_of_checks(seeded):
