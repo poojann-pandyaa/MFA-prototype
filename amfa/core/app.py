@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -110,12 +111,15 @@ class Sweeper(threading.Thread):
                     log.exception("band outbox flush failed")
             if time.time() - last_purge > 3600:      # nothing older than the retention window is kept
                 last_purge = time.time()
-                try:
-                    with db.session() as s:
-                        retention.purge(s)
-                except Exception:
-                    log.exception("retention purge failed")
-                try:                                 # each bank's amount bands graded, rules against model: checked hourly, due nightly
+                # the app's database role may not delete from the append-only tables (decision, security_event, attempt), so
+                # in production the purge runs as the table owner in its own container (the `retention` service); the core skips it
+                if os.environ.get("AMFA_RETENTION_IN_CORE", "1") != "0":
+                    try:
+                        with db.session() as s:
+                            retention.purge(s)
+                    except Exception:
+                        log.exception("retention purge failed")
+                try:                                # each bank's amount bands graded, rules against model: checked hourly, due nightly
                     with db.session() as s:
                         band_gate.run_due(s)
                 except Exception:

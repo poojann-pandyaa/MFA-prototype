@@ -22,3 +22,7 @@ models/risk/
 
 # macOS
 .DS_Store
+deploy/caddy-root.crt
+deploy/.env.test
+deploy/demo-bank.test.env
+deploy/caddy-root.test.crt

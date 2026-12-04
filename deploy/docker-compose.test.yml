@@ -1,0 +1,32 @@
+# The testing environment: a second, separate copy of the whole platform next to production on the same VM.
+# Used as the LAST -f file, after docker-compose.selfsigned.yml:  AMFA_STACK=test bash deploy/vm-deploy.sh  (see deploy/stack.sh)
+#
+# What is separate: the compose project (amfa-test: its own containers, volumes and databases), the secrets (deploy/.env.test),
+# the private network range (172.31.0.0/24, production uses 172.30.0.0/24) and the host ports (8081 http, 8443 https).
+# What is shared: the already built images, so starting this stack does not rebuild anything.
+name: amfa-test
+services:
+  core:
+    image: amfa-core
+    environment: { AMFA_TRUSTED_PROXIES: 172.31.0.2/32 }
+    networks: { edge: { ipv4_address: 172.31.0.10 } }
+  migrate: { image: amfa-migrate }
+  face:    { image: amfa-face }
+  voice:   { image: amfa-voice }
+  ueba:    { image: amfa-ueba }
+  bands:   { image: amfa-bands }
+  caddy:
+    # Caddy listens on 8443 inside too (AMFA_DOMAIN carries the port), so the address people use and the address the bank
+    # uses inside the network are the same.
+    ports: !override ["8081:80", "8443:8443"]
+    networks: { edge: { ipv4_address: 172.31.0.2 } }
+  demo-bank:
+    image: amfa-demo-bank
+    env_file: !override [demo-bank.test.env]
+    extra_hosts: !override ["${AMFA_HOST}:172.31.0.2"]
+    volumes: !override ["bankdata:/var/lib/bank", "./caddy-root.test.crt:/etc/amfa/caddy-root.crt:ro"]
+    networks: { edge: { ipv4_address: 172.31.0.20 } }
+networks:
+  edge:
+    ipam:
+      config: !override [{ subnet: 172.31.0.0/24 }]

@@ -7,7 +7,14 @@ payees and usual hours; teaches the behaviour service the same history (and a ty
 one); and adds their account, payees and activity to the bank's state file. Re-running replaces them. Stop the demo bank
 first and start it again after, because it keeps its accounts in memory.
 
-Every persona signs in with the password below. Development only.
+With --showcase it also adds five more customers (a night-shift nurse, a retired teacher with her controls already on, a boutique owner
+whose payee is on the mule list, a student, a factory owner on payroll day) and the last day of decisions for the admin console: held
+payments waiting for two reviewers, a rejected scam, an approved one, a reported fraud, abandoned and expired payments. See docs/demo-script.md.
+
+With --presentation it seeds only five (asha, kiran, nisha, pooja, vikram) for a short live demo: a past and a day of console data, but no
+typing template, so the presenter enrols their own face, voice and typing from the app (the first sign-in lands on the setup screen).
+
+Every persona signs in with the password below (or --password / DEMO_PASSWORD). Development only.
 """
 from __future__ import annotations
 
@@ -29,7 +36,7 @@ from sqlalchemy.orm.attributes import flag_modified  # noqa: E402
 
 from amfa.core import db, factors  # noqa: E402
 from amfa.core.context_builder import device_key, payee_key  # noqa: E402
-from amfa.demo import personas as P  # noqa: E402
+from amfa.demo import activity, personas as P  # noqa: E402
 from amfa.demo.synth import tempo_of, trace, typing_samples  # noqa: E402
 
 PASSWORD = "DemoPass#2026"
@@ -42,6 +49,10 @@ def main() -> int:
     ap.add_argument("--bank-state", help="the demo bank's state file (BANK_STATE_FILE)")
     ap.add_argument("--home-ip", action="append", default=None, help="an address the customers usually bank from (repeatable)")
     ap.add_argument("--only", action="append", help="seed only these usernames")
+    ap.add_argument("--showcase", action="store_true", help="also add the showcase customers and a day of decisions, held payments and reviews for the admin console")
+    ap.add_argument("--bare", action="store_true", help="no typing template or authenticator for these customers: you enrol your own (implied by --presentation)")
+    ap.add_argument("--presentation", action="store_true", help="only asha, kiran, nisha, pooja and vikram, with the console data, and no typing template: you enrol your own")
+    ap.add_argument("--password", default=os.getenv("DEMO_PASSWORD") or PASSWORD, help="the customers' password (default: DEMO_PASSWORD, else the one in this file)")
     ap.add_argument("--device", action="append", help="make these the customers' own phones (the app's Settings shows its device id); repeatable")
     a = ap.parse_args()
     homes = tuple(a.home_ip or ["127.0.0.1"])
@@ -53,13 +64,23 @@ def main() -> int:
         pol = dict(tenant.policy)
         pol["familyHelpers"] = {"enabled": True, "coolingOffHours": 0}
         pol["customerBypass"] = {"enabled": True, "maxMinor": 5_000_000, "coolingOffHours": 0}
+        pol["customerLadder"] = {"enabled": True, "coolingOffHours": 0}   # customers choose their own extra checks at sign-up
         if a.learning:   # new sign-ups confirm with the phone's fingerprint or screen lock until the model knows them (needs app 1.0.3+)
             pol["learning"] = {"enabled": True}
             pol["payeeReputation"] = {"enabled": True}   # and a payee many customers pay at once, or that was reported, is held
             pol["permittedFactors"] = ["OTP", "DEVICE", "UEBA", "FACE", "VOICE"]
         tenant.policy = pol
         flag_modified(tenant, "policy")
-    chosen = [p for p in P.PERSONAS if not a.only or p.username in a.only]
+    if a.presentation:
+        a.showcase = a.bare = True
+        pool = tuple(P.persona(u) for u in P.PRESENTATION)
+    else:
+        pool = P.PERSONAS + (P.SHOWCASE if a.showcase else ())
+    chosen = [p for p in pool if not a.only or p.username in a.only]
+    seen = chosen                           # the customers as the console history sees them (with the checks they will have)
+    if a.bare:                              # the presenter enrols the typing, face, voice (and authenticator) themselves
+        from dataclasses import replace
+        chosen = [replace(p, typing=False, authenticator=False) for p in chosen]     # codes come as for everyone else; they add their own app if they like
     if a.device:   # the demo phones become every customer's usual phone, so signing in on them is "their own phone"
         from dataclasses import replace
         chosen = [replace(p, devices=tuple(a.device) + p.devices[len(a.device):]) for p in chosen]
@@ -68,7 +89,7 @@ def main() -> int:
     if a.bank_state and Path(a.bank_state).exists():
         state = json.loads(Path(a.bank_state).read_text())
     ph = PasswordHasher()
-    pw_hash = ph.hash(PASSWORD)
+    pw_hash = ph.hash(a.password)
 
     ueba_up = factors.ueba("/risk/preview", {"tenantId": tenant.id, "userId": "cu_probe", "action": "TRANSFER", "amount": 1.0,
                                              "deviceKey": "probe", "locationKey": "net:probe"}) is not None
@@ -103,7 +124,15 @@ def main() -> int:
             json.dump(state, f)
         os.replace(tmp, a.bank_state)
         print(f"\nbank accounts written to {a.bank_state}; restart the demo bank to load them.")
-    print(f"sign in as any of: {', '.join(p.username for p in chosen)}   password: {PASSWORD}")
+    if a.showcase and ueba_up:    # the decisions are made by the real engine, which needs the behaviour service to score habit
+        with db.session() as s:
+            out = activity.seed_activity(s, s.get(db.Tenant, tenant.id), tuple(seen), now=now, home_ip=homes[0],
+                                     lend=("UEBA", "FACE", "VOICE") if a.bare else None)
+        print(f"\nadmin console: {out['decisions']} decisions in the last day, {out['held']} held for review "
+              f"(the platform admin is one reviewer; make a second: python -m amfa.cli operator create --tenant {tenant.id} --email <e> --role analyst)")
+    elif a.showcase:
+        print("\nnote: the behaviour service was not reachable, so no decisions were written for the admin console (they would all look severe)")
+    print(f"sign in as any of: {', '.join(p.username for p in chosen)}   password: {a.password}")
     if not ueba_up:
         print("note: the behaviour service was not reachable, so only AMFA's own history was seeded")
     return 0

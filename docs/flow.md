@@ -21,9 +21,10 @@ This is the big picture of Demo Bank and AMFA working together, in plain languag
 ## 2. Becoming a customer
 
 1. **Open an account.** The customer gives a name, mobile number, **email address**, username and password. The email matters: it is where one-time codes are sent.
-2. **Set up protection.** The app is *progressive*: only what's needed to start. Today that means the email code (ready straight away) plus a quick **face setup**. Voice, typing and an authenticator app can be added later in Security, and each one means fewer interruptions.
-3. **Trusted phone.** The phone used to sign up becomes the first trusted device automatically. On a bank that learns its customers first, the app also makes a key in the phone's secure hardware, so the phone's fingerprint or screen lock can confirm payments, and offers two optional questions (a typical payment and a month's total) that give the model a starting point.
-4. **Ready.** The customer lands on Home and can start banking.
+2. **Choose your checks** (when the bank offers it). The customer picks the ways they want (the email code is always on), puts them in order, and adds extra checks for *Everyday*, *Unusual* and *High risk* moments. These can only add to what the bank asks for. They can be changed later in Security; removing a check needs a full check and then waits a day.
+3. **Set up protection.** The app is *progressive*: only what's needed to start. That means the email code (ready straight away) plus the ways picked in the last step, or a quick **face setup** when the bank doesn't offer a choice. Voice, typing and an authenticator app can be added later in Security, and each one means fewer interruptions.
+4. **Trusted phone.** The phone used to sign up becomes the first trusted device automatically. On a bank that learns its customers first, the app also makes a key in the phone's secure hardware, so the phone's fingerprint or screen lock can confirm payments, and offers two optional questions (a typical payment and a month's total) that give the model a starting point.
+5. **Ready.** The customer lands on Home and can start banking.
 
 The face photos never reach the bank. Only an encrypted template is kept, and it can be removed.
 
@@ -90,6 +91,8 @@ Calmer levels mean fewer checks; severe levels mean all of them:
 **New customers.** Until a test on the customer's own payments says AMFA knows them (not a fixed number of days: a daily payer and a weekly payer are known at different times), the checks are not chosen by risk level at all: the phone's fingerprint or screen lock confirms each payment, plus a one-time code above the learning limits or on a hard warning sign. See [new-customer-learning.md](new-customer-learning.md).
 
 **The customer's own habit.** A payment is judged against that customer's last 90 days, so a weekly ₹1 lakh to a wholesaler is routine and the same amount from someone who pays ₹1,500 is a jump. A customer may also set "no extra checks up to ₹X a day" (never below the legal minimum), see [customer-limit.md](customer-limit.md).
+
+**The customer's own choices.** A customer may have asked for extra checks at this level, a particular order, or voice instead of face (see section 2). These are applied on top: they add checks, never remove one, and an extra that can't run here is skipped rather than holding the request.
 
 A person is **not** called in just because the level is high. The system asks for the strongest checks it can, and only brings in a person for the specific situations listed in "Held requests" below.
 

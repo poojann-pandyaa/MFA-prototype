@@ -16,6 +16,8 @@ import com.adaptivemfa.app.data.ApiException
 import com.adaptivemfa.app.data.BankApi
 import com.adaptivemfa.app.data.Behaviour
 import com.adaptivemfa.app.data.TotpSetup
+import com.adaptivemfa.app.data.LadderChoice
+import com.adaptivemfa.app.data.LadderView
 import com.adaptivemfa.app.data.Me
 import com.adaptivemfa.app.data.SessionState
 import com.adaptivemfa.app.data.Started
@@ -30,6 +32,7 @@ import com.adaptivemfa.app.logic.formatMoney
 import com.adaptivemfa.app.logic.deviceOutcome
 import com.adaptivemfa.app.logic.helperOutcome
 import com.adaptivemfa.app.logic.noCheckOutcome
+import com.adaptivemfa.app.logic.ladderOutcome
 import com.adaptivemfa.app.logic.normalizeBaseUrl
 import com.adaptivemfa.app.logic.outcomeFor
 import com.adaptivemfa.app.logic.reachableAmfaBase
@@ -49,6 +52,8 @@ sealed interface Screen {
     data object SignUp : Screen
     /** "Let's protect your account": the step between opening an account and the face setup. */
     data object Setup : Screen
+    /** The customer's own check ladder: at sign-up (before [Setup]) or from Profile. */
+    data class Ladder(val view: LadderView, val signingUp: Boolean) : Screen
     /** AMFA's face enrolment: [consentRequired] says whether the customer still has to agree to the notice first. */
     data class FaceSetup(val consentRequired: Boolean, val consentVersion: String) : Screen
     /** Voice setup: three sentences read aloud. */
@@ -130,6 +135,7 @@ class AppViewModel(
             is Screen.FaceSetup, is Screen.VoiceSetup, is Screen.TypingSetup, is Screen.AuthenticatorSetup -> { go(Screen.Home); notice = "You can set this up later from Profile." }
             is Screen.Amount -> go(Screen.Pay(s.kind == "bill"))
             Screen.NoCheck, Screen.Helpers -> go(Screen.Profile)
+            is Screen.Ladder -> go(if (s.signingUp) Screen.Setup else Screen.Profile)
             Screen.Questions -> go(if (me?.profile?.declared == true) Screen.Profile else Screen.Home)
             is Screen.Review -> cancelReview()
             is Screen.Verify -> cancelVerify()
@@ -208,8 +214,54 @@ class AppViewModel(
         // is offered later from Home and Profile. A phone with no screen lock has no key, so it still gets the face and typing setup.
         ensureDeviceKey()
         try { refresh() } catch (_: ApiException) { }
-        go(if (me?.learning != null) Screen.Questions else Screen.Setup)
+        go(if (me?.learning != null) Screen.Questions else ladderOrSetup())
     }
+
+    /** A bank that lets customers choose their own checks asks for that first; otherwise straight to the face setup. */
+    private suspend fun ladderOrSetup(): Screen =
+        try { withContext(io) { bank.ladder() }.takeIf { it.enabled }?.let { Screen.Ladder(it, signingUp = true) } } catch (_: ApiException) { null }
+            ?: Screen.Setup
+
+    // ------------------------------------------------------------ the customer's own check ladder
+
+    /** The ways picked at sign-up, set up one after another from the Setup screen; empty outside sign-up. */
+    var setupWays by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    fun openLadder() = run {
+        val view = withContext(io) { bank.ladder() }
+        if (!view.enabled) { notice = "Demo Bank doesn't offer this yet."; return@run }
+        go(Screen.Ladder(view, signingUp = false))
+    }
+
+    /** Saves [choice]. Adding or reordering is immediate; taking a check away is a checked change (review, AMFA's checks, then saved). */
+    fun saveLadder(choice: LadderChoice, ways: List<String>) {
+        val s = screen as? Screen.Ladder ?: return
+        run {
+            try {
+                withContext(io) { bank.saveLadder(choice) }
+            } catch (e: ApiException) {
+                if (e.status != 409 || e.message != "needs-checks") throw e
+                val started = withContext(io) { bank.startLadder(choice) }
+                pending = started
+                screen = Screen.Review(started)
+                return@run
+            }
+            if (s.signingUp) {
+                setupWays = ways
+                go(Screen.Setup)
+            } else {
+                refresh()
+                go(Screen.Profile)
+                notice = "Your extra checks are saved."
+            }
+        }
+    }
+
+    /** Is [factor] set up for this customer? */
+    fun enrolled(factor: String): Boolean = me?.let {
+        when (factor) { "FACE" -> it.faceEnrolled; "VOICE" -> it.voiceEnrolled; "UEBA" -> it.typingEnrolled; else -> false }
+    } ?: false
 
     fun logout() = run { withContext(io) { try { bank.logout() } catch (_: ApiException) { } }; signOut(null) }
 
@@ -302,7 +354,9 @@ class AppViewModel(
 
     private suspend fun finishSetup(message: String) {
         try { refresh() } catch (_: ApiException) { }
-        go(Screen.Home)
+        // at sign-up, back to the list until every way the customer picked is set up
+        if (setupWays.all(::enrolled)) setupWays = emptyList()
+        go(if (setupWays.isEmpty()) Screen.Home else Screen.Setup)
         notice = message
     }
 
@@ -459,6 +513,7 @@ class AppViewModel(
         go(Screen.Result(if (a.kind == "device" && a.status == "DONE") deviceOutcome()
                          else if (a.kind == "helper" && a.status == "DONE") helperOutcome(a.title.removePrefix("Allow ").removeSuffix(" to help with payments"))
                          else if (a.kind == "nocheck" && a.status == "DONE") noCheckOutcome(formatMoney(a.amountMinor), if (m?.noCheckPendingMinor != null) wait else null)
+                         else if (a.kind == "ladder" && a.status == "DONE") ladderOutcome()
                          else outcomeFor(a.status, a.detail, formatMoney(a.amountMinor), a.payee, a.kind == "bill"), a))
     }
 
@@ -474,7 +529,7 @@ class AppViewModel(
 
     private fun cancelAction(actionId: String) = run {
         val kind = pending?.action?.kind
-        val isLimit = kind == "nocheck" || kind == "helper"
+        val isLimit = kind == "nocheck" || kind == "helper" || kind == "ladder"
         withContext(io) { try { bank.cancel(actionId) } catch (_: ApiException) { } }
         pending = null
         try { refresh() } catch (_: ApiException) { }

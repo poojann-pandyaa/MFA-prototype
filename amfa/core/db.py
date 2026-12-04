@@ -146,6 +146,17 @@ class BypassLimit(Base):
     updated_at: Mapped[float] = mapped_column(Float, default=now)
 
 
+class CheckLadder(Base):
+    """A customer's own check ladder (core/ladder.py): {"extras": {band: [factor]}, "order": [factor], "preferBiometric": factor|None}.
+    A change that removes a check waits in pending until pending_from."""
+    __tablename__ = "check_ladder"
+    customer_id: Mapped[str] = mapped_column(ForeignKey("customer.id"), primary_key=True)
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    pending: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    pending_from: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    updated_at: Mapped[float] = mapped_column(Float, default=now)
+
+
 class TrustedHelper(Base):
     """A family member's phone the customer chose to let help with payments (optional). Created as an invite the customer shows on
     their own phone; the helper's phone redeems it, which sets device_key. It counts from active_from (after the cooling-off).

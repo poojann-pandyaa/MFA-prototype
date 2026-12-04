@@ -258,10 +258,11 @@ fun ReviewScreen(vm: AppViewModel, s: Screen.Review) {
     val a = s.started.action
     val bill = a.kind == "bill"
     val limit = a.kind == "nocheck"
-    val helper = a.kind == "helper" || a.kind == "device"
+    val ladder = a.kind == "ladder"
+    val helper = a.kind == "helper" || a.kind == "device" || ladder
     val n = a.checks.size
     Page {
-        TopBar(title = if (a.kind == "device") "Verify this phone" else if (helper) "Review your helper" else if (limit) "Review your limit" else if (bill) "Review bill payment" else "Review payment", onBack = { vm.back() })
+        TopBar(title = if (a.kind == "device") "Verify this phone" else if (ladder) "Review your checks" else if (helper) "Review your helper" else if (limit) "Review your limit" else if (bill) "Review bill payment" else "Review payment", onBack = { vm.back() })
         Messages(vm)
         if (helper) CardBox {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -295,7 +296,7 @@ fun ReviewScreen(vm: AppViewModel, s: Screen.Review) {
         }
         if (a.reviewAfter) Note("brand", "shieldClock", "After these steps, someone at Demo Bank will look at this before it goes through. Your money stays in your account until then.", "Then a quick check by our team")
         if (a.scamWarning) Note("warn", "warn", "Demo Bank will never ask you to move money to keep it safe, to share a code, or to pay to receive a refund or prize.", "Did someone ask you to make this payment?")
-        Btn(if (a.kind == "device") "Confirm and verify" else if (helper) "Confirm and add helper" else if (limit) "Confirm and set limit" else "Confirm and pay ${formatMoney(a.amountMinor)}", busy = vm.busy) { vm.confirmPayment() }
+        Btn(if (a.kind == "device") "Confirm and verify" else if (ladder) "Confirm and save" else if (helper) "Confirm and add helper" else if (limit) "Confirm and set limit" else "Confirm and pay ${formatMoney(a.amountMinor)}", busy = vm.busy) { vm.confirmPayment() }
         LinkText("Cancel", modifier = Modifier.align(Alignment.CenterHorizontally)) { vm.cancelReview() }
     }
 }
@@ -322,7 +323,7 @@ fun ResultScreen(vm: AppViewModel, s: Screen.Result) {
             Column { Kv("When", whenText(a.createdAt)); Kv("Reference", a.id)
                 if (a.confirmedWith.isNotEmpty()) Kv("Confirmed with", a.confirmedWith.joinToString(", ")) }
         }
-        Btn(if (o.kind == "bad" && a != null && a.kind != "") "Try again" else "Done") { if (o.kind == "bad" && a != null) vm.go(if (a.kind == "nocheck") Screen.NoCheck else if (a.kind == "helper") Screen.Helpers else if (a.kind == "device") Screen.Device else Screen.Pay(a.kind == "bill")) else vm.go(if (a?.kind == "helper") Screen.Helpers else if (a?.kind == "nocheck") Screen.Profile else Screen.Home) }
+        Btn(if (o.kind == "bad" && a != null && a.kind != "") "Try again" else "Done") { if (o.kind == "bad" && a != null) vm.go(if (a.kind == "nocheck" || a.kind == "ladder") Screen.Profile else if (a.kind == "helper") Screen.Helpers else if (a.kind == "device") Screen.Device else Screen.Pay(a.kind == "bill")) else vm.go(if (a?.kind == "helper") Screen.Helpers else if (a?.kind == "nocheck" || a?.kind == "ladder") Screen.Profile else Screen.Home) }
         if (o.kind == "bad") Btn("Back to home", BtnKind.Secondary) { vm.go(Screen.Home) }
     }
 }
@@ -418,6 +419,7 @@ fun ProfileScreen(vm: AppViewModel) {
             { Item({ Tile("phone") }, "Voice", { SubText(if (me.voiceEnrolled) "Set up" else "Read three sentences aloud") }, if (me.voiceEnrolled) ({ Chip("Ready", "ok") }) else ({ SoftBtn("Set up") { vm.startSetup("VOICE") } })) },
             { Item({ Tile("lock") }, "Authenticator app", { SubText(if (me.authenticatorEnrolled) "Set up" else "Codes from an app on this phone") }, if (me.authenticatorEnrolled) ({ Chip("Ready", "ok") }) else ({ SoftBtn("Set up") { vm.startSetup("OTP") } })) },
             { Item({ Tile("key") }, "Typing", { SubText(if (me.typingEnrolled) "Set up" else "Your typing rhythm and swipe") }, if (me.typingEnrolled) ({ Chip("Ready", "ok") }) else ({ SoftBtn("Set up") { vm.startSetup("UEBA") } })) },
+            { Item({ Tile("shieldCheck") }, "Your extra checks", { SubText("The order we ask in, and extras for riskier moments") }, chevron = true) { vm.openLadder() } },
             { Item({ Tile("shieldCheck") }, "No extra checks", { SubText(noCheckSummary(me)) }, chevron = true) { vm.go(Screen.NoCheck) } },
             { Item({ Tile("key") }, "Family helper", { SubText(helpersSummary(me)) }, chevron = true) { vm.go(Screen.Helpers) } },
             { Item({ Tile("phone") }, "This phone", { SubText("Calls the bank at ${vm.store.baseUrl}") }, chevron = true) { vm.go(Screen.Settings) } },

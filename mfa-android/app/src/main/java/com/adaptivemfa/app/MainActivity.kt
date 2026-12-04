@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
                             Screen.SignIn -> SignInScreen(vm)
                             Screen.SignUp -> SignUpScreen(vm)
                             Screen.Setup -> SetupScreen(vm)
+                            is Screen.Ladder -> LadderScreen(vm, screen)
                             is Screen.FaceSetup -> FaceSetupScreen(vm, screen)
                             is Screen.VoiceSetup -> VoiceSetupScreen(vm, screen)
                             is Screen.TypingSetup -> TypingSetupScreen(vm, screen)

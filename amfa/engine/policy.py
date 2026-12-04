@@ -84,6 +84,17 @@ class CustomerBypass(BaseModel):
     coolingOffHours: int = Field(default=24, ge=0, le=168)
 
 
+class CustomerLadder(BaseModel):
+    """Lets a customer choose extra checks for each risk band, the order they are asked in, and face or voice where either would do
+    (see core/ladder.py). Add-only: it never removes a check the model, the bank or the regulation asked for."""
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    maxExtrasPerBand: int = Field(default=2, ge=1, le=4)
+    # removing an extra, or changing face/voice, starts only after this many hours (adding one is immediate), so someone who has
+    # taken over an account cannot strip the customer's own checks and pay out in one sitting
+    coolingOffHours: int = Field(default=24, ge=0, le=168)
+
+
 class FamilyHelpers(BaseModel):
     """Optional: a customer may let a family member's phone help them pay (see core/helpers.py). Off unless the bank turns it on."""
     model_config = ConfigDict(extra="forbid")
@@ -267,6 +278,7 @@ class TenantPolicy(BaseModel):
     # strongest automated checks instead of a person, except for hard-hold signs; False restores "high risk -> review"
     lowTouch: bool = True
     customerBypass: CustomerBypass = Field(default_factory=CustomerBypass)
+    customerLadder: CustomerLadder = Field(default_factory=CustomerLadder)
     learning: LearningPolicy = Field(default_factory=LearningPolicy)
     collection: CollectionPolicy = Field(default_factory=CollectionPolicy)
     payeeReputation: PayeeReputation = Field(default_factory=PayeeReputation)
