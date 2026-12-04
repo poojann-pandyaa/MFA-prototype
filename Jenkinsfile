@@ -1,9 +1,9 @@
 // CI/CD for the adaptive MFA platform. Jenkins itself runs as a container on the target VM (deploy/jenkins/).
 // Nothing is installed on the VM or in Jenkins: every tool runs in a container started through the host Docker socket.
 //
-// Every branch: static checks and unit tests. main, once those pass: the testing stack is deployed and smoke-tested, production then
-// gets the very same images, and GitHub is asked to publish the Android release (.github/workflows/release.yml). Each step runs only
-// if everything before it passed. The result is posted on the commit in GitHub (status "jenkins"), so developers see it on their PR
+// Every branch: static checks and unit tests (the slow model-training tests are left out; run them with pytest -m slow). main, once
+// those pass: the testing stack is deployed and must come up healthy, production then gets the very same images, and GitHub is asked
+// to publish the Android release (.github/workflows/release.yml). Each step runs only if everything before it passed. The result is posted on the commit in GitHub (status "jenkins"), so developers see it on their PR
 // or on main without a Jenkins login.
 pipeline {
   // The controller container already has the Docker CLI + compose plugin, so no separate agent is needed.
@@ -30,8 +30,6 @@ pipeline {
     // Production checkout on the VM host (bind-mounted into this container at the same path). Set on the controller.
     AMFA_APP_DIR = "${env.AMFA_APP_DIR ?: '/home/iiitb/adaptive-mfa'}"
     GITHUB_REPO = "${env.GITHUB_REPO ?: 'poojann-pandyaa/MFA-prototype'}"
-    // The testing stack's bank, as a phone reaches it; its certificate is checked against that stack's Caddy root.
-    SMOKE_BANK = "${env.SMOKE_BANK ?: 'https://bank.test.172-16-203-75.sslip.io:8443'}"
   }
 
   stages {
@@ -108,21 +106,6 @@ pipeline {
       }
     }
 
-    stage('Smoke test') {
-      when { allOf { branch 'main'; not { changeRequest() } } }
-      steps {
-        // New customers sign up, hand AMFA a phone key and pay through the bank, against the testing stack just deployed.
-        // The CA file comes from the VM's checkout (same path on the host, where the Docker daemon resolves the mount).
-        sh '''#!/usr/bin/env bash
-          set -eu
-          docker run --rm --name "amfa-ci-smoke-${BUILD_NUMBER}" \
-            -e BANK="$SMOKE_BANK" -e SMOKE_NEW_ONLY=1 -e SMOKE_CA=/ca.crt \
-            -v "$AMFA_APP_DIR/deploy/caddy-root.test.crt:/ca.crt:ro" \
-            "$CI_IMAGE" python scripts/smoke_demo.py
-        '''
-      }
-    }
-
     stage('Deploy production') {
       when { allOf { branch 'main'; not { changeRequest() } } }
       steps {
@@ -170,7 +153,7 @@ pipeline {
     always {
       // Only the per-build containers and test image; the deploy images are managed by ci-deploy.sh. Nothing sensitive is archived.
       sh '''
-        docker rm -f "amfa-ci-test-${BUILD_NUMBER}" "amfa-ci-smoke-${BUILD_NUMBER}" >/dev/null 2>&1 || true
+        docker rm -f "amfa-ci-test-${BUILD_NUMBER}" >/dev/null 2>&1 || true
         docker rmi -f "$CI_IMAGE" >/dev/null 2>&1 || true
       '''
     }

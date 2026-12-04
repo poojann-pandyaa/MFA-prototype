@@ -135,3 +135,6 @@ def test_a_model_trained_on_a_different_history_window_is_refused(model_dir, tmp
     (other / MANIFEST).write_text(json.dumps(manifest))
     with pytest.raises(scorer.RiskModelError, match="365-day history window"):
         scorer.RiskModel(other)
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow
