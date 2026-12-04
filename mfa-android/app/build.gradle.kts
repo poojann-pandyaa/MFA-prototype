@@ -17,18 +17,33 @@ android {
         // The bank the app talks to until someone changes it in Settings: -PAMFA_BANK_URL=https://bank.example.com
         val bank = (project.findProperty("AMFA_BANK_URL") as String?) ?: "http://10.0.2.2:8050"
         buildConfigField("String", "DEFAULT_BANK_URL", "\"$bank\"")
+        // A second install beside the production one: -PAPP_ID_SUFFIX=.test -PAPP_LABEL="Adaptive MFA Test"
+        applicationIdSuffix = project.findProperty("APP_ID_SUFFIX") as String?
+        manifestPlaceholders["appLabel"] = (project.findProperty("APP_LABEL") as String?) ?: "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // The permanent release key, only on the release workflow (keystore decoded from a GitHub secret).
+    val keystore = System.getenv("AMFA_KEYSTORE")
+    if (keystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("AMFA_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("AMFA_KEY_ALIAS")
+            keyPassword = System.getenv("AMFA_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
         }
-        // What GitHub publishes for people to try: not debuggable, signed with the debug key so any phone can
-        // install it, and (src/demo manifest) allowed to talk to a plain-http demo server on a local network.
+        // What GitHub publishes for people to try: not debuggable, signed with the release key on the release
+        // workflow (the debug key everywhere else), and (src/demo manifest) allowed to talk to a demo server
+        // on a local network.
         create("demo") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keystore != null) "release" else "debug")
             matchingFallbacks += "release"
         }
     }
