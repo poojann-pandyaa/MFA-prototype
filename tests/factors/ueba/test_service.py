@@ -236,3 +236,6 @@ def test_shadow_mode_scores_phones_without_deciding(client, thumb, monkeypatch):
                      shape_sample(thumb["shape"], rng), "touch", "touch")
     assert j["status"] == "INSUFFICIENT_DATA" and j["failureReason"] == "TOUCH_NOT_VALIDATED"
     assert j["score"] is None and j["detail"]["shadowScore"] is not None
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow

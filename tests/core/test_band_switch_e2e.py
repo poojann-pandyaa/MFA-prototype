@@ -228,3 +228,6 @@ def test_weights_swapped_in_directly_are_never_trusted_and_the_band_drops_the_sa
     assert states[day - 1] == "MODEL" and states[day] == "COLLECTING"
     # V2 has no answers of its own from before the swap, and needs months to earn the band: never within this replay
     assert set(states[day:]) == {"COLLECTING"} and final[2] == ("COLLECTING", "perfect-v2")
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow

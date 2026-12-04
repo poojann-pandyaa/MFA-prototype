@@ -3,25 +3,19 @@
 #
 # What is separate: the compose project (amfa-test: its own containers, volumes and databases), the secrets (deploy/.env.test),
 # the private network range (172.31.0.0/24, production uses 172.30.0.0/24) and the host ports (8081 http, 8443 https).
-# What is shared: the already built images, so starting this stack does not rebuild anything.
+# What is shared: the built images. The base files name them amfa-<service>:${AMFA_TAG} (not per project), so starting this stack
+# rebuilds nothing, and ci-deploy.sh runs it on the exact tag that production gets next.
 name: amfa-test
 services:
   core:
-    image: amfa-core
     environment: { AMFA_TRUSTED_PROXIES: 172.31.0.2/32 }
     networks: { edge: { ipv4_address: 172.31.0.10 } }
-  migrate: { image: amfa-migrate }
-  face:    { image: amfa-face }
-  voice:   { image: amfa-voice }
-  ueba:    { image: amfa-ueba }
-  bands:   { image: amfa-bands }
   caddy:
     # Caddy listens on 8443 inside too (AMFA_DOMAIN carries the port), so the address people use and the address the bank
     # uses inside the network are the same.
     ports: !override ["8081:80", "8443:8443"]
     networks: { edge: { ipv4_address: 172.31.0.2 } }
   demo-bank:
-    image: amfa-demo-bank
     env_file: !override [demo-bank.test.env]
     extra_hosts: !override ["${AMFA_HOST}:172.31.0.2"]
     volumes: !override ["bankdata:/var/lib/bank", "./caddy-root.test.crt:/etc/amfa/caddy-root.crt:ro"]

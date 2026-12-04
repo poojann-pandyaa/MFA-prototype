@@ -87,3 +87,6 @@ def test_a_senior_coached_into_a_big_first_payment_is_stopped_or_challenged_hard
 def test_the_regular_rent_does_not_cost_more_than_any_other_routine_payment(rows):
     rent = get(rows, "meera", "rent as usual").result
     assert rent.friction <= get(rows, "meera", "routine").result.friction + 1.0
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow

@@ -87,3 +87,6 @@ def test_the_controls_already_on_are_in_amfa_and_in_the_bank(showcase):
     acct = P.bank_account(lakshmi, "cu_demo_lakshmi", "hash")
     assert lakshmi.helper in acct["devices"] and acct["noCheck"]["limit"] == 300_000
     assert any(x["riskFlag"] for x in P.bank_account(P.persona("pooja"), "cu_demo_pooja", "hash")["payees"].values() if "riskFlag" in x)
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow

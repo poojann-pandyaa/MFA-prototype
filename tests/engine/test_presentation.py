@@ -68,3 +68,6 @@ def test_the_history_shows_the_full_ladder_of_checks(seeded):
     asked = set(s.execute(select(db.Attempt.factor).join(db.AuthSession, db.AuthSession.id == db.Attempt.session_id)
                           .where(db.AuthSession.tenant_id == tenant.id)).scalars())
     assert {"OTP", "UEBA", "FACE", "VOICE"} <= asked
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow
