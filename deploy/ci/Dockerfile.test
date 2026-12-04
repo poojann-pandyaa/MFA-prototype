@@ -6,10 +6,13 @@
 ARG PYTHON_IMAGE=python:3.13-slim-bookworm
 FROM ${PYTHON_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-# libgomp1: lightgbm and onnxruntime. nodejs: three test files run the browser JavaScript under node (they skip without it;
-# GitHub's runner has node, so install it to run the same tests).
+# libgomp1: lightgbm and onnxruntime.
+# node: three test files run the browser JavaScript under node (they skip without it). They need Node 22 (a .js file with
+# import/export is read as a module, and `navigator` exists); Debian's nodejs is 18 and fails two of them. GitHub's runner has a
+# new enough node, so take the same one from the official image.
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libgomp1 nodejs \
+ && apt-get install -y --no-install-recommends libgomp1 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 ci \
  && useradd --system --uid 10001 --gid ci --home-dir /app --shell /usr/sbin/nologin ci \
