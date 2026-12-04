@@ -245,6 +245,7 @@ export function when(ts) {
 export const STATUS = {
   AWAITING_VERIFICATION: ["Waiting for you", "warn"],
   UNDER_REVIEW: ["Being reviewed", "warn"],
+  SETTLING: ["Finishing", "warn"],
   DONE: ["Done", "ok"],
   DECLINED: ["Not sent, check failed", "bad"],
   EXPIRED: ["Expired", "bad"],

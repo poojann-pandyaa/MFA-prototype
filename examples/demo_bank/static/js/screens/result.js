@@ -13,8 +13,8 @@ export async function render(root, [id]) {
   const money = MONEY.has(a.kind);
   const page = h("div", { class: "page" });
   root.appendChild(page);
-  ({ DONE: done, UNDER_REVIEW: held, AWAITING_VERIFICATION: waiting }[a.status] || notDone)(page, a, money);
-  if (a.status === "UNDER_REVIEW") poll(page, id, a.status);
+  ({ DONE: done, UNDER_REVIEW: held, AWAITING_VERIFICATION: waiting, SETTLING: finishing }[a.status] || notDone)(page, a, money);
+  if (a.status === "UNDER_REVIEW" || a.status === "SETTLING") poll(page, id, a.status);
 }
 
 function poll(page, id, status) {   // an operator may decide while the customer watches
@@ -73,6 +73,17 @@ function held(page, a, money) {
     h("div", { class: "spacer" }),
     h("p", { class: "muted center", text: "Didn't start this? Cancel it, then call us on 1800 000 0000." }),
     button(money ? "Cancel payment" : "Cancel request", { kind: "danger", onClick: async () => { await cancel(a.id); toast("Cancelled. Nothing was sent."); go(`result/${a.id}`); } }),
+    button("Back to home", { onClick: () => go("home") }));
+}
+
+// approved, but the bank didn't hear back when it went to apply it; checking again (the poll) finishes it
+function finishing(page, a, money) {
+  add(page,
+    mark("warn", "shieldClock"),
+    h("div", { class: "center stack", style: { gap: "8px" } },
+      h("h1", { text: money ? "Finishing your payment" : "Finishing your request" }),
+      h("p", { class: "lede", text: "You approved it. We're completing it now, and it will go through only once. This page updates by itself." })),
+    h("div", { class: "spacer" }),
     button("Back to home", { onClick: () => go("home") }));
 }
 
