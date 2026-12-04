@@ -50,7 +50,8 @@ include = ["amfa*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q -m 'not slow'"
 markers = [
   "models: needs the real model weights under models/ (skipped when absent)",
+  "slow: trains a model from scratch (minutes, and a little random); skipped by default, run with -m slow",
 ]

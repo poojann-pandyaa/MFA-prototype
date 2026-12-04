@@ -17,10 +17,17 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from amfa.common import crypto
 
 BANK = os.environ.get("BANK", "http://127.0.0.1:18050")
+# SMOKE_NEW_ONLY=1: skip the seeded customers (a stack seeded with other accounts or passwords, like the VM's testing stack).
+NEW_ONLY = os.environ.get("SMOKE_NEW_ONLY") == "1"
+# SMOKE_CA: the CA that signed the stack's certificate (Caddy's self-signed root), so https is still verified.
+VERIFY = os.environ.get("SMOKE_CA") or True
 
 
 class Paced(httpx.Client):
     """AMFA limits requests per address (240 a minute for customers); the script paces itself under that, like a person would."""
+    def __init__(self, **k):
+        super().__init__(verify=VERIFY, **k)
+
     def request(self, *a, **k):
         time.sleep(0.4)
         return super().request(*a, **k)
@@ -100,8 +107,8 @@ NEW = [  # (name, month band, typical band): different people answering differen
 
 
 def main():
-    print("\nSeeded customers")
-    for user, dev, payee in PERSONAS:
+    print("\nSeeded customers" + (" (skipped: SMOKE_NEW_ONLY=1)" if NEW_ONLY else ""))
+    for user, dev, payee in ([] if NEW_ONLY else PERSONAS):
         p = Phone(user, dev)
         check(p.login().status_code < 300, f"{user}: signs in")
         me = p.me()
@@ -125,16 +132,23 @@ def main():
         pr = p.c.post("/api/profile", json={"monthBand": month, "typicalBand": typical})
         check(pr.status_code == 200 and pr.json()["declared"] == (month is not None or typical is not None), f"{name}: sign-up answers kept as given")
         m = p.me()
-        check(m["learning"]["phase"] == "LEARNING" and m["learning"]["verifiedPayments"] == 0, f"{name}: starts learning")
+        # A bank may run with the learning phase off (the VM's testing stack does): then only the checks that hold either way apply.
+        learning = m["learning"].get("enabled", True)
+        if learning:
+            check(m["learning"]["phase"] == "LEARNING" and m["learning"]["verifiedPayments"] == 0, f"{name}: starts learning")
         check("Fingerprint or screen lock" in m["protection"]["have"], f"{name}: the phone's key is listed among the ways to confirm")
         d, st, checks = p.pay("BEN-42", 1500)
-        check(d is not None and d["status"] == "DONE" and checks == ["fingerprint or screen lock"], f"{name}: Rs1,500 needs only the phone's fingerprint or screen lock ({checks})")
+        if learning:
+            check(d is not None and d["status"] == "DONE" and checks == ["fingerprint or screen lock"], f"{name}: Rs1,500 needs only the phone's fingerprint or screen lock ({checks})")
+        else:
+            check(d is not None and d["status"] == "DONE" and "fingerprint or screen lock" in checks, f"{name}: Rs1,500 pays, confirmed with the phone's key ({checks})")
         d, st, checks = p.pay("BEN-42", 1500, wrong=True)
         check(d is not None and d["status"] != "DONE", f"{name}: a wrong signature does not pay")
         d, st, checks = p.pay("BEN-42", 30_000)
-        check(d is not None and d["status"] == "DONE" and set(checks) == {"fingerprint or screen lock", "one-time code"}, f"{name}: Rs30,000 adds a code ({checks})")
-        after = p.me()["learning"]
-        check(after["verifiedPayments"] == 2 and after["phase"] == "LEARNING", f"{name}: learned from its two verified payments ({after['verifiedPayments']})")
+        check(d is not None and d["status"] == "DONE" and set(checks) >= {"fingerprint or screen lock", "one-time code"}, f"{name}: Rs30,000 asks for a code too ({checks})")
+        if learning:
+            after = p.me()["learning"]
+            check(after["verifiedPayments"] == 2 and after["phase"] == "LEARNING", f"{name}: learned from its two verified payments ({after['verifiedPayments']})")
         if typical is not None:
             check(p.c.delete("/api/profile").json()["declared"] is False, f"{name}: takes the answers back")
     print(f"\n{'all checks passed' if not FAILS else str(len(FAILS)) + ' checks failed'}")

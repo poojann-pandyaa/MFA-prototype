@@ -26,3 +26,4 @@ deploy/caddy-root.crt
 deploy/.env.test
 deploy/demo-bank.test.env
 deploy/caddy-root.test.crt
+deploy/.last-good-*

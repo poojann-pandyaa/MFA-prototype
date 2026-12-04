@@ -1,6 +1,7 @@
 services:
   demo-bank:
     build: { context: .., dockerfile: deploy/Dockerfile, target: demo-bank }
+    image: amfa-demo-bank:${AMFA_TAG:-latest}
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
