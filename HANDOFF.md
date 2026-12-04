@@ -62,9 +62,16 @@ Files: `Jenkinsfile`, `deploy/ci-deploy.sh`, `deploy/jenkins/*` (Dockerfile, plu
 - Jenkins is a controller container with the Docker CLI, the compose plugin and the **buildx plugin** (PR #16 added `docker-buildx-plugin`), with the host Docker socket mounted. It is configured by JCasC and Job DSL. Plugin id `timestamper` (not `timestamps`).
 - It runs as uid 1000. The app directory is bind-mounted at the same path (`/home/iiitb/adaptive-mfa`) so compose bind mounts resolve.
 - A multibranch job `amfa` polls GitHub every 2 minutes, because webhooks cannot reach the private VM.
-- Pipeline stages: Checkout, Static checks (`bash -n` on `deploy/*.sh`, `docker compose config -q` with and without the self-signed overlay), Build CI image (`deploy/ci/Dockerfile.test`, python 3.13-slim, uid 10001), Test (`docker run ... pytest`, `docker cp` the JUnit report), Deploy.
-- Deploy runs only on `main` and not on PRs. It has an optional manual approval (`REQUIRE_APPROVAL`), takes the lock `amfa-prod-deploy`, and runs `deploy/ci-deploy.sh <sha>`.
-- `ci-deploy.sh` adopts `~/adaptive-mfa` as a git repo, fetches `main`, checks the sha is on `main`, runs `git reset --hard`, builds, runs `up -d`, waits for `/readyz`, and rolls back on failure.
+- Every branch: Checkout, Static checks (`bash -n` on `deploy/*.sh`, `docker compose config -q` for production, self-signed and testing), Build CI image (`deploy/ci/Dockerfile.test`, python 3.13-slim, uid 10001), Test (`docker run ... pytest`, `docker cp` the JUnit report).
+- `main` only (not PRs), each step only if everything before passed:
+  1. **Deploy testing**: `AMFA_STACK=test deploy/ci-deploy.sh <sha>`.
+  2. **Smoke test**: `scripts/smoke_demo.py` from the CI image against `https://bank.test.172-16-203-75.sslip.io:8443`, with `SMOKE_NEW_ONLY=1` (new customers only) and the testing Caddy root as CA.
+  3. **Deploy production**: optional approval (`REQUIRE_APPROVAL`), then `AMFA_STACK=prod deploy/ci-deploy.sh <sha>`.
+  4. **Publish release**: dispatches `.github/workflows/release.yml` with input `sha`. A failure here marks the build unstable and does not undo the deploy.
+  Both deploys take the lock `amfa-deploy`.
+- `ci-deploy.sh` sources `deploy/stack.sh` for the stack, fetches `main`, checks the sha is on `main`, runs `git reset --hard`, and builds images tagged with the commit (`amfa-<svc>:<sha12>`, via `AMFA_TAG`) only if that tag does not exist yet. So production runs the exact images the testing stack passed. It then runs `up -d`, waits for `/readyz`, writes the sha to `deploy/.last-good-<stack>` (gitignored), and prunes `amfa-*` image tags that neither stack's last-good points at. On failure it rolls back to the last-good sha (its images are still there).
+- GitHub status: the pipeline posts a commit status, context `jenkins` (pending, success, failure), so developers see the result on their PR or commit without a Jenkins login. Both this and the release dispatch use the Jenkins credential `github-token`, which JCasC fills from `GITHUB_TOKEN` in `deploy/jenkins/.env` (a fine-grained token for this repo: Commit statuses write, Actions write). With an empty token both are skipped and the build is marked unstable at Publish release. casc.yaml is baked into the Jenkins image, so after changing it or the token run `bash deploy/jenkins/bootstrap.sh` (or `up -d --build`).
+- Post: per-build containers (`amfa-ci-test-N`, `amfa-ci-smoke-N`) and the CI image are removed even when a build is aborted.
 - Important: Jenkins deploys by `git reset --hard` to `main`. Anything on the VM that is not on `main` is undone at the next deploy. See "Not yet on main".
 
 ## 5. Fixes made along the way
@@ -128,9 +135,8 @@ Uncommitted or unpushed work. A Jenkins deploy resets the VM to `main`, so these
 
 ## 10. Open follow-ups (not requested)
 
-- Jenkins could deploy to testing first, then production.
-- Aborting a Jenkins build leaves the `amfa-ci-test-N` container running (Jenkinsfile cleanup).
-- Fix the flaky `test_riya_examples`.
+- Done: Jenkins deploys testing first, smoke-tests it, then production; aborted builds no longer leave containers behind.
+- Fix the flaky `test_riya_examples` (it now gates every deploy, so a flake blocks a release; re-run the build).
 - The local LLM is slow against the 8 s agent timeout.
 - No end-to-end face, voice or payment test through the app yet.
 - Image build contexts are large (0.3 to 1.8 GB each, sent three times for core, migrate and retention), which makes VM builds slow. A `.dockerignore` review or one shared image would help.
