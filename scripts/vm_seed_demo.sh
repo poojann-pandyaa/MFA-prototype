@@ -16,11 +16,16 @@
 #   DEMO_DEVICE    Android device id(s) shown in the app's Settings, to make that phone every customer's own phone
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. deploy/stack.sh
+# Demo customers belong in the testing environment only: production must never have them.
+[ "$STACK" = test ] || [ "${AMFA_ALLOW_PROD_SEED:-}" = 1 ] || { echo "refusing: seed the testing environment (AMFA_STACK=test bash scripts/vm_seed_demo.sh); production stays free of demo users" >&2; exit 1; }
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
-[ -f deploy/.env ] && [ -s deploy/demo-bank.env ] || { echo "no deployment here: run bash deploy/vm-deploy.sh first" >&2; exit 1; }
-set -a; . deploy/.env; . deploy/demo-bank.env; set +a
+[ -f $ENVF ] && [ -s $BANKENV ] || { echo "no $STACK deployment here: run AMFA_STACK=$STACK bash deploy/vm-deploy.sh first" >&2; exit 1; }
+set -a; . $ENVF; . $BANKENV; set +a
 DOCKER=docker; docker info >/dev/null 2>&1 || DOCKER="sudo docker"
-C="$DOCKER compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml -f deploy/docker-compose.vm.yml --env-file deploy/.env"
+C="$DOCKER compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml -f deploy/docker-compose.vm.yml --env-file $ENVF"
+K=""; if grep -qs '^AMFA_TLS=internal' $ENVF; then C="$C -f deploy/docker-compose.selfsigned.yml"; K="k"; fi   # self-signed certificate
+C="$C $STACK_FILES"
 
 PASSWORD=${DEMO_PASSWORD:-$(python3 -c 'import secrets; print("Demo-" + secrets.token_urlsafe(9))')}
 REVIEWER_PASSWORD=$(python3 -c 'import secrets; print("Rev-" + secrets.token_urlsafe(12))')
@@ -39,7 +44,10 @@ install -m 600 "$W/in.json" ~/bank-state-before-demo.json
 
 say "seeding five customers in the core"
 $C exec -T core sh -c 'cat > /tmp/bank.json' < "$W/in.json"
-$C exec -T -e DEMO_PASSWORD="$PASSWORD" core python scripts/seed_demo.py --tenant demo-bank --bank-state /tmp/bank.json --presentation $ARGS
+# The app's database user may only append to the audit tables (attempt, decision, security_event, audit_log), and re-seeding deletes a
+# customer's old rows first, so the seed runs as the database owner. Fine here: this is the testing environment, with its own secrets.
+AMFA_DATABASE_URL="postgresql+psycopg://amfa_owner:${DB_OWNER_PASSWORD}@postgres-core:5432/amfa_core" \
+  $C exec -T -e AMFA_DATABASE_URL -e DEMO_PASSWORD="$PASSWORD" core python scripts/seed_demo.py --tenant demo-bank --bank-state /tmp/bank.json --presentation $ARGS
 $C exec -T core cat /tmp/bank.json > "$W/out.json"
 python3 - "$W/in.json" "$W/out.json" <<'EOF'
 import json, sys
@@ -64,9 +72,9 @@ else
 fi
 
 say "checking the bank from outside"
-for _ in $(seq 30); do curl -fs -o /dev/null "https://$BANK_DOMAIN/" && break; sleep 2; done
+for _ in $(seq 30); do curl -fs$K -o /dev/null "https://$BANK_DOMAIN/" && break; sleep 2; done
 for u in asha kiran nisha pooja vikram; do
-  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' \
+  code=$(curl -s$K -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' \
          -d "{\"username\":\"$u\",\"password\":\"$PASSWORD\"}" "https://$BANK_DOMAIN/api/login" || true)
   printf '  %-7s sign-in %s\n' "$u" "$code"
 done

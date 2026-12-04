@@ -21,7 +21,7 @@ git fetch -q --depth 1 origin "$SHA" 2>/dev/null || true
 
 C="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml -f deploy/docker-compose.vm.yml --env-file deploy/.env"
 grep -q '^AMFA_TLS=internal' deploy/.env && C="$C -f deploy/docker-compose.selfsigned.yml"
-SERVICES="postgres-core postgres-factors redis redis-factors migrate face voice ueba core caddy demo-bank"
+SERVICES="postgres-core postgres-factors redis redis-factors migrate face voice ueba core retention caddy demo-bank"
 
 release() {  # check out $1, build, start, and wait for the core to answer
   git reset -q --hard "$1"
