@@ -67,7 +67,7 @@ say "building images (first run: 10-20 minutes)"
 $C build
 
 say "starting the platform"
-SERVICES="postgres-core postgres-factors redis redis-factors migrate face voice ueba core caddy"
+SERVICES="postgres-core postgres-factors redis redis-factors migrate face voice ueba core retention caddy"
 $C up -d $SERVICES
 for _ in $(seq 120); do
   $C exec -T core python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=3)" 2>/dev/null && break

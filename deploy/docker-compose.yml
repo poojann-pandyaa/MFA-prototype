@@ -13,6 +13,7 @@ x-hardening: &hardening
 x-core-env: &core-env
   AMFA_ENV: production
   AMFA_ROLE: core
+  AMFA_RETENTION_IN_CORE: "0"   # the purge runs as the table owner in the `retention` service (the app role is append-only)
   AMFA_PUBLIC_URL: ${AMFA_PUBLIC_URL:?set in .env}
   AMFA_MASTER_KEYS: ${AMFA_MASTER_KEYS:?set in .env}
   AMFA_INTERNAL_TOKEN: ${AMFA_INTERNAL_TOKEN:?set in .env}
@@ -141,6 +142,20 @@ services:
     command: ["migrate", "--grant-app-role", "amfa_app"]
     depends_on: { postgres-core: { condition: service_healthy } }
     networks: [coredata]
+
+  # Deletes what is older than the retention window (AMFA_RETENTION_DAYS, 90) once an hour. It connects as the table owner because
+  # the core's role (amfa_app) is deliberately not allowed to DELETE from the append-only audit tables; nothing else uses this role
+  # at run time, and this container has no published port.
+  retention:
+    image: amfa-core   # the core's own image (built by the core service), not a third copy of the 5 GB image
+    <<: *hardening
+    environment:
+      <<: *core-env
+      AMFA_DATABASE_URL: postgresql+psycopg://amfa_owner:${DB_OWNER_PASSWORD}@postgres-core:5432/amfa_core
+    entrypoint: ["sh", "-c", "while true; do python -m amfa.cli purge || true; sleep 3600; done"]
+    healthcheck: { disable: true }   # the image's check probes an HTTP port this container does not serve
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    networks: [internal, coredata]   # internal: the band service takes part in the purge
 
   core:
     build: { context: .., dockerfile: deploy/Dockerfile, target: core }
