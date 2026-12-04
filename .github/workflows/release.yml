@@ -1,0 +1,124 @@
+name: release
+
+# Publishes the next Android patch release (android-vX.Y.Z) for one commit on main, as two APKs signed with the
+# permanent release key: production and testing. Jenkins calls this after it has deployed that commit:
+#   POST /repos/{owner}/{repo}/actions/workflows/release.yml/dispatches  {"ref":"main","inputs":{"sha":"<commit>"}}
+# It can also be run by hand: Actions > release > Run workflow, with the commit to release.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit on main to release"
+        required: true
+
+concurrency: release       # two merges in a row must not both pick the same next version
+
+permissions:
+  contents: write          # create the tag and the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release   # holds the signing secrets; only runs from main
+    defaults:
+      run:
+        working-directory: mfa-android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Next version
+        id: meta
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          sha=$(git rev-parse --verify "$SHA^{commit}")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$sha is not on main"; exit 1
+          fi
+          existing=$(git tag --points-at "$sha" --list 'android-v*' | head -1)
+          if [ -n "$existing" ]; then
+            echo "$sha is already released as $existing, nothing to do"
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          latest=$(git tag --list 'android-v*' | sed 's/^android-v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          IFS=. read -r major minor patch <<< "${latest:-1.0.0}"
+          patch=$((patch + 1))
+          echo "name=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
+          echo "code=$((major * 1000000 + minor * 1000 + patch))" >> "$GITHUB_OUTPUT"
+          echo "Releasing $sha as android-v$major.$minor.$patch"
+
+      - uses: actions/setup-java@v4
+        if: steps.meta.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+        if: steps.meta.outputs.skip != 'true'
+        with:
+          packages: "platform-tools platforms;android-37.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.meta.outputs.skip != 'true'
+
+      - name: Unit tests
+        if: steps.meta.outputs.skip != 'true'
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+
+      - name: Build both APKs
+        if: steps.meta.outputs.skip != 'true'
+        env:
+          AMFA_KEYSTORE_B64: ${{ secrets.AMFA_KEYSTORE_B64 }}
+          AMFA_KEYSTORE_PASSWORD: ${{ secrets.AMFA_KEYSTORE_PASSWORD }}
+          AMFA_KEY_ALIAS: ${{ secrets.AMFA_KEY_ALIAS }}
+          AMFA_KEY_PASSWORD: ${{ secrets.AMFA_KEY_PASSWORD }}
+          NAME: ${{ steps.meta.outputs.name }}
+          CODE: ${{ steps.meta.outputs.code }}
+          BANK_PROD: ${{ vars.AMFA_BANK_URL_PROD }}
+          BANK_TEST: ${{ vars.AMFA_BANK_URL_TEST }}
+        run: |
+          export AMFA_KEYSTORE="$RUNNER_TEMP/release.jks"
+          echo "$AMFA_KEYSTORE_B64" | base64 -d > "$AMFA_KEYSTORE"
+          trap 'rm -f "$AMFA_KEYSTORE"' EXIT
+          gradle() { ./gradlew :app:assembleDemo --no-daemon --console=plain \
+            -PAPP_VERSION_NAME="$NAME" -PAPP_VERSION_CODE="$CODE" "$@"; }
+          gradle -PAMFA_BANK_URL="$BANK_PROD"
+          cp app/build/outputs/apk/demo/app-demo.apk "AdaptiveMFA-$NAME.apk"
+          gradle -PAMFA_BANK_URL="$BANK_TEST" -PAPP_ID_SUFFIX=.test "-PAPP_LABEL=Adaptive MFA Test"
+          cp app/build/outputs/apk/demo/app-demo.apk "AdaptiveMFA-$NAME-test.apk"
+
+      - name: Check the signatures
+        if: steps.meta.outputs.skip != 'true'
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          for apk in AdaptiveMFA-*.apk; do
+            "$apksigner" verify --print-certs "$apk" | tee "$apk.certs"
+            if grep -qi "CN=Android Debug" "$apk.certs"; then echo "::error::$apk is debug-signed"; exit 1; fi
+          done
+
+      - name: Publish the release
+        if: steps.meta.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.meta.outputs.name }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          BANK_PROD: ${{ vars.AMFA_BANK_URL_PROD }}
+          BANK_TEST: ${{ vars.AMFA_BANK_URL_TEST }}
+        run: |
+          cat > notes.md <<EOF
+          Two builds of the same commit, for any Android 8+ phone:
+
+          - \`AdaptiveMFA-$NAME.apk\` (Adaptive MFA) talks to the production bank at $BANK_PROD
+          - \`AdaptiveMFA-$NAME-test.apk\` (Adaptive MFA Test) talks to the testing bank at $BANK_TEST
+
+          They install side by side. Each installs over the previous release of itself, keeping its data.
+          A phone that still has an old build signed with the debug key (android-v1.0.7 or earlier) must uninstall it once first.
+          EOF
+          gh release create "android-v$NAME" --target "$SHA" --title "Android $NAME" \
+            --generate-notes --notes-file notes.md \
+            "AdaptiveMFA-$NAME.apk" "AdaptiveMFA-$NAME-test.apk"
