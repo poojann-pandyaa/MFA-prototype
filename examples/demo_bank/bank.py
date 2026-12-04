@@ -20,6 +20,7 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, Callable, Literal, Optional
 
+import httpx
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -697,10 +698,20 @@ def _start(k: Kind, kind: str, username: str, body: Device, request: Request) ->
 
 def settle(c: dict, a: dict) -> dict:
     """Bring an action up to date with AMFA. The effect is applied once, only after the proof is verified
-    against this action (signature, amount, payee, type) and consumed so it can never be replayed."""
+    against this action (signature, amount, payee, type) and consumed so it can never be replayed.
+
+    SETTLING is saved before the bank asks AMFA to consume the proof. If the reply to that request is lost, the
+    next call sees CONSUMED and finishes the action instead of failing it. The effect and the final status are
+    saved together, so the effect is applied at most once."""
     if a["status"] in FINAL:
         return a
     status = AMFA.transaction(a["amfaTxn"])["status"]
+    if status == "CONSUMED" and a["status"] == "SETTLING":
+        with _lock:
+            if a["status"] == "SETTLING":   # not finished by a concurrent call while we were asking AMFA
+                _apply(c, a)
+                _save()
+        return a
     outcome = {"PENDING_AUTH": "AWAITING_VERIFICATION", "REVIEW": "UNDER_REVIEW", "DENIED": "DECLINED",
                "EXPIRED": "EXPIRED", "CANCELLED": "CANCELLED"}.get(status)
     if outcome:
@@ -717,20 +728,29 @@ def settle(c: dict, a: dict) -> dict:
             return a
         try:
             token = AMFA.fetch_proof(a["amfaTxn"])["token"]
-            AMFA.verify_proof_offline(token, tenant_id=TENANT, **binding)
+            claims = AMFA.verify_proof_offline(token, tenant_id=TENANT, **binding)
         except AmfaError as e:
             a["status"], a["detail"] = "FAILED", f"approval could not be verified ({e.code})"
+            _save()
             return a
-        result = AMFA.verify_proof(token, **binding, consume=True)
+        names = {**AMR_NAMES, "otp": code_label(c)}
+        a["status"], a["confirmedWith"] = "SETTLING", [names.get(m, m) for m in claims.get("amr", [])]
+        _save()   # on disk before the one step that cannot be undone
+        try:
+            result = AMFA.verify_proof(token, **binding, consume=True)
+        except (AmfaError, httpx.HTTPError):
+            return a   # outcome unknown: the next call finishes it (CONSUMED) or consumes again (AUTHORIZED)
         if not result["valid"]:
             a["status"], a["detail"] = "FAILED", f"approval could not be verified ({result['reason']})"
-            return a
-        problem = KINDS[a["kind"]].apply(c, a)
-        a["status"], a["detail"] = ("FAILED", problem) if problem else ("DONE", None)
-        names = {**AMR_NAMES, "otp": code_label(c)}
-        a["confirmedWith"] = [names.get(m, m) for m in result["claims"].get("amr", [])]
+        else:
+            _apply(c, a)
         _save()
     return a
+
+
+def _apply(c: dict, a: dict) -> None:
+    problem = KINDS[a["kind"]].apply(c, a)
+    a["status"], a["detail"] = ("FAILED", problem) if problem else ("DONE", None)
 
 
 def _own(request: Request, action_id: str) -> tuple[dict, dict]:
@@ -801,11 +821,12 @@ def report(action_id: str, body: Report, request: Request):
 @app.get("/api/activity")
 def activity(request: Request):
     c = customer(request)
-    for a in c["activity"][:10]:   # refresh recent unfinished ones, e.g. a review an operator just decided
-        if a["status"] not in FINAL:
+    # refresh recent unfinished ones (e.g. a review an operator just decided), and every one left SETTLING
+    for i, a in enumerate(c["activity"]):
+        if a["status"] == "SETTLING" or (i < 10 and a["status"] not in FINAL):
             try:
                 settle(c, a)
-            except AmfaError:
+            except (AmfaError, httpx.HTTPError):
                 pass
     return {"activity": [public(a) for a in c["activity"]], "balance": c["balance"]}
 

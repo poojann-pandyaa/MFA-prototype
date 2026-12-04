@@ -85,7 +85,7 @@ export function row(a) {
     lead: money && a.kind === "transfer" ? avatar(a.payee.initials) : tile(a.kind === "bill" ? "bolt" : a.kind === "device" ? "phone" : "shield", "grey"),
     title: a.title, sub,
     trail: money ? (a.status === "DONE" ? "−" : "") + rupees(a.amountMinor) : null,
-    trailClass: money && a.status !== "DONE" && a.status !== "UNDER_REVIEW" && a.status !== "AWAITING_VERIFICATION" ? "struck" : "",
+    trailClass: money && a.status !== "DONE" && a.status !== "UNDER_REVIEW" && a.status !== "AWAITING_VERIFICATION" && a.status !== "SETTLING" ? "struck" : "",
     onClick: () => go(`activity/${a.id}`),
   });
 }

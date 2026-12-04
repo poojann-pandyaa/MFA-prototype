@@ -9,12 +9,14 @@ import time
 import uuid
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from amfa import config
 from amfa.common import crypto
+from amfa.common.web import ApiError
 from amfa.common.contract import FactorResult
 from amfa.core import api_admin, db, factors, orchestrator, otp
 from amfa.core.app import create_app
@@ -136,6 +138,85 @@ def test_proof_is_bound_to_the_amount(stack, app):
     out = app.post(f"/api/actions/{started['action']['id']}/complete").json()["action"]
     assert out["status"] == "FAILED" and "BINDING_MISMATCH" in out["detail"]
     assert balance(app) == before
+
+
+def test_a_payment_whose_approval_reply_was_lost_finishes_once_after_a_restart(stack, app, monkeypatch, tmp_path):
+    """AMFA consumes the proof but the bank never hears back, then the bank restarts. The payment is finished from
+    what the bank saved before it asked, and the money moves once however often it is checked."""
+    bank = stack.bank
+    monkeypatch.setattr(bank, "STATE_FILE", tmp_path / "bank.json")
+    before = balance(app)
+    started = act(app, "transfer", payeeRef="BEN-42", amountRupees=500).json()
+    action_id = started["action"]["id"]
+    verify(stack, started["challengeUrl"])
+
+    real = bank.AMFA.verify_proof
+
+    def reply_lost(*args, **kwargs):
+        real(*args, **kwargs)                      # AMFA consumes the proof...
+        raise httpx.ReadTimeout("reply lost")      # ...but the answer never reaches the bank
+
+    monkeypatch.setattr(bank.AMFA, "verify_proof", reply_lost)
+    first = app.post(f"/api/actions/{action_id}/complete").json()
+    assert first["action"]["status"] == "SETTLING" and first["balance"] == before
+
+    # the bank restarts: everything it knows comes back from its state file
+    saved = bank._load()
+    monkeypatch.setattr(bank, "CUSTOMERS", saved)
+    monkeypatch.setattr(bank, "ACTIONS", {a["id"]: (u, a) for u, c in saved.items() for a in c["activity"]})
+    monkeypatch.setattr(bank.AMFA, "verify_proof", real)
+
+    for _ in range(2):
+        app.get("/api/activity").raise_for_status()
+    again = app.post(f"/api/actions/{action_id}/complete").json()
+    assert again["action"]["status"] == "DONE" and again["action"]["confirmedWith"]
+    assert again["balance"] == before - 500_00 == balance(app)
+    assert bank._load()[app.user]["balance"] == before - 500_00    # the debit and DONE were saved together
+
+
+def test_the_same_fingerprint_sent_twice_at_once_advances_the_session_once(stack, app, monkeypatch):
+    """Two submissions of one fingerprint challenge that race: both read the session and the challenge before either
+    saves. The session's version lets only the first save; the second gets 409 and changes nothing."""
+    monkeypatch.setattr(orchestrator, "bind_device", lambda *a, **kw: True)   # the phone's signature is not under test
+    started = act(app, "transfer", payeeRef="BEN-42", amountRupees=2500).json()
+    txn_id = stack.bank.ACTIONS[started["action"]["id"]][1]["amfaTxn"]
+    with db.session() as s:      # one fingerprint step left, so the race decides the session
+        txn = s.get(db.Transaction, txn_id)
+        assert (txn.facts or {}).get("deviceKey")
+        sess = s.get(db.AuthSession, txn.session_id)
+        sess.checklist = [{"factor": "DEVICE", "status": "PENDING", "attempts": 0, "result": None}]
+        s.flush()
+        challenge_id = orchestrator.issue_challenge(s, sess, s.get(db.Customer, sess.customer_id), txn,
+                                                    s.get(db.Tenant, sess.tenant_id))["challengeId"]
+        session_id = sess.id
+
+    held = []   # the session's identity map holds rows weakly: keep the challenge so it is not read again later
+
+    def load(s):
+        sess = s.get(db.AuthSession, session_id)
+        held.append(s.get(db.Challenge, challenge_id))
+        return {"sess": sess, "txn": s.get(db.Transaction, sess.transaction_id),
+                "customer": s.get(db.Customer, sess.customer_id), "tenant": s.get(db.Tenant, sess.tenant_id)}
+
+    first, second = db._factory()(), db._factory()()
+    try:
+        a, b = load(first), load(second)
+        orchestrator.submit(first, **a, factor="DEVICE", challenge_id=challenge_id, payload={})
+        first.commit()
+        with pytest.raises(ApiError) as lost:
+            orchestrator.submit(second, **b, factor="DEVICE", challenge_id=challenge_id, payload={})
+        second.rollback()
+    finally:
+        first.close()
+        second.close()
+    assert lost.value.status_code == 409 and lost.value.code == "CONCURRENT_SUBMISSION"
+
+    with db.session() as s:
+        sess = s.get(db.AuthSession, session_id)
+        assert sess.status == orchestrator.VERIFIED
+        assert [(i["status"], i["attempts"]) for i in sess.checklist] == [("PASSED", 1)]
+        assert s.get(db.Transaction, txn_id).status == "AUTHORIZED"
+        assert len(s.execute(select(db.Proof).where(db.Proof.transaction_id == txn_id)).scalars().all()) == 1
 
 
 def test_a_new_payee_is_usable_only_after_approval(stack, app):

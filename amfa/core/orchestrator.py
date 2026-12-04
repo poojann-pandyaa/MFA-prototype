@@ -237,8 +237,20 @@ def attempt_diagnostics(factor: str, res: dict) -> Optional[dict]:
     return {k: v for k, v in out.items() if v is not None} or None
 
 
-def submit(s, *, sess: db.AuthSession, customer: db.Customer, txn: db.Transaction,
-           tenant: db.Tenant, factor: str, challenge_id: str, payload: dict) -> dict:
+def submit(s, **kw) -> dict:
+    """Check one factor and move the session on. The session and its transaction carry a version, so of two submissions
+    that race, only the first can save. The ORM writes pending changes before any query, so the loser can fail at any
+    point, not only at the final flush: catch it around the whole submission and report it as a conflict."""
+    try:
+        outcome = _submit(s, **kw)
+        s.flush()
+    except StaleDataError:
+        raise ApiError(409, "CONCURRENT_SUBMISSION", "another submission changed this session") from None
+    return outcome
+
+
+def _submit(s, *, sess: db.AuthSession, customer: db.Customer, txn: db.Transaction,
+            tenant: db.Tenant, factor: str, challenge_id: str, payload: dict) -> dict:
     policy = TenantPolicy.model_validate(tenant.policy)
     now = time.time()
     if sess.status != PENDING:
@@ -378,10 +390,6 @@ def submit(s, *, sess: db.AuthSession, customer: db.Customer, txn: db.Transactio
     outcome = {"result": _client_result(res, item), "escalation": escalation}
     if verdict != PENDING:
         _resolve(s, sess, txn, customer, tenant, policy, verdict)
-    try:
-        s.flush()
-    except StaleDataError:
-        raise ApiError(409, "CONCURRENT_SUBMISSION", "another submission changed this session") from None
     return outcome
 
 

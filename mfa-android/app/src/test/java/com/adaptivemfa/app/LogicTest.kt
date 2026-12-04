@@ -119,6 +119,7 @@ class DisplayLogicTest {
     @Test fun statusWordsMatchTheWebBank() {
         assertEquals("Done" to "ok", com.adaptivemfa.app.logic.statusLabel("DONE"))
         assertEquals("Being reviewed" to "warn", com.adaptivemfa.app.logic.statusLabel("UNDER_REVIEW"))
+        assertEquals("Finishing" to "warn", com.adaptivemfa.app.logic.statusLabel("SETTLING"))
         assertEquals("bad", com.adaptivemfa.app.logic.statusLabel("DECLINED").second)
     }
 
@@ -126,7 +127,7 @@ class DisplayLogicTest {
         // the same two states the bank accepts on POST /api/actions/{id}/cancel (examples/demo_bank/bank.py)
         assertTrue(com.adaptivemfa.app.logic.canCancel("AWAITING_VERIFICATION"))
         assertTrue(com.adaptivemfa.app.logic.canCancel("UNDER_REVIEW"))
-        for (s in listOf("DONE", "DECLINED", "EXPIRED", "CANCELLED", "FAILED", "", "under_review")) assertFalse(s, com.adaptivemfa.app.logic.canCancel(s))
+        for (s in listOf("DONE", "DECLINED", "EXPIRED", "CANCELLED", "FAILED", "SETTLING", "", "under_review")) assertFalse(s, com.adaptivemfa.app.logic.canCancel(s))
     }
 
     @Test fun aSlideCountsOnlyWhenLetGoNearTheEnd() {
@@ -150,6 +151,7 @@ class DisplayLogicTest {
         assertEquals("ok", ok.kind); assertEquals("₹5,000.00 sent", ok.title); assertEquals("to V. Mehta", ok.text)
         assertEquals("₹40.00 paid", com.adaptivemfa.app.logic.outcomeFor("DONE", null, "₹40.00", "Electricity", true).title)
         assertEquals("warn", com.adaptivemfa.app.logic.outcomeFor("UNDER_REVIEW", null, "₹1.00", "x", false).kind)
+        assertEquals("Finishing your payment", com.adaptivemfa.app.logic.outcomeFor("SETTLING", null, "₹500.00", "x", false).title)
         val bad = com.adaptivemfa.app.logic.outcomeFor("DECLINED", "blocked", "₹1.00", "x", false)
         assertEquals("bad", bad.kind); assertTrue(bad.text.contains("(blocked)"))
         assertEquals("Mehta", com.adaptivemfa.app.logic.shortName("Mehta ••4411"))

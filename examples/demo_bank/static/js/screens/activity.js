@@ -37,7 +37,7 @@ export async function render(root, [openId]) {
 
   const poll = setInterval(async () => {   // follow anything still pending, e.g. a review an operator is deciding
     if (!page.isConnected) return clearInterval(poll);
-    if (!activity.some((a) => PENDING.has(a.status))) return;
+    if (!activity.some((a) => PENDING.has(a.status) || a.status === "SETTLING")) return;
     activity = (await api("GET", "/api/activity").catch(() => ({ activity }))).activity;
     paint();
   }, 5000);

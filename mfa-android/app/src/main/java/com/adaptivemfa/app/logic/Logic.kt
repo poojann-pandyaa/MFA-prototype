@@ -96,6 +96,7 @@ fun greeting(hour: Int) = if (hour < 12) "Good morning" else if (hour < 17) "Goo
 fun statusLabel(status: String): Pair<String, String> = when (status) {
     "AWAITING_VERIFICATION" -> "Waiting for you" to "warn"
     "UNDER_REVIEW" -> "Being reviewed" to "warn"
+    "SETTLING" -> "Finishing" to "warn"
     "DONE" -> "Done" to "ok"
     "DECLINED" -> "Not sent, check failed" to "bad"
     "EXPIRED" -> "Expired" to "bad"
@@ -190,6 +191,9 @@ fun outcomeFor(status: String, detail: String?, rupees: String, payee: String, b
     "UNDER_REVIEW" -> Outcome("warn", "shieldClock", "We're double-checking this payment",
         "$rupees to $payee is on hold while our team takes a quick look. Your money hasn't left your account.")
     "AWAITING_VERIFICATION" -> Outcome("warn", "lock", "Waiting for you", "You haven't finished confirming it's you.")
+    // approved, but the bank didn't hear back when it went to apply it; Activity finishes it when it next loads
+    "SETTLING" -> Outcome("warn", "shieldClock", "Finishing your payment",
+        "You approved it. We're completing it now, and it will go through only once. Check Activity in a moment.")
     "DECLINED" -> Outcome("bad", "ban", "We couldn't approve this",
         "We couldn't confirm it was you, so nothing was sent. If you didn't try this, call us on 1800 000 0000." + (detail?.let { " ($it)" } ?: ""))
     "EXPIRED" -> Outcome("bad", "ban", "This request timed out", "Nothing was sent. You can start again whenever you're ready.")
