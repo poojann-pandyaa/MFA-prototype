@@ -63,7 +63,10 @@ def test_every_decision_has_its_session_and_the_biometrics_lent_for_the_history_
     s, tenant, _, _ = showcase
     decided = s.execute(select(db.Transaction).where(db.Transaction.tenant_id == tenant.id, db.Transaction.id.like("txn_act_%"))).scalars().all()
     assert decided and all(s.get(db.AuthSession, t.session_id) is not None for t in decided)
-    assert s.execute(select(func.count()).select_from(db.Enrollment).where(db.Enrollment.factor.in_(("FACE", "VOICE")))).scalar_one() == 0
+    # Scoped to this tenant: other tests in the suite share the database and leave their own enrolments behind.
+    lent = (select(func.count()).select_from(db.Enrollment).join(db.Customer, db.Customer.id == db.Enrollment.customer_id)
+            .where(db.Customer.tenant_id == tenant.id, db.Enrollment.factor.in_(("FACE", "VOICE"))))
+    assert s.execute(lent).scalar_one() == 0
 
 
 def test_the_same_payment_at_3_am_is_calmer_for_the_night_nurse_than_for_a_day_customer(showcase):
