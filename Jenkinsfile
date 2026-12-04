@@ -2,7 +2,7 @@
 // Nothing is installed on the VM or in Jenkins: every tool runs in a container started through the host Docker socket.
 //
 // Every branch: static checks and unit tests (the slow model-training tests are left out; run them with pytest -m slow). main, once
-// those pass: the testing stack is deployed and must come up healthy, production then gets the very same images, and GitHub is asked
+// those pass: the testing stack is deployed and must come up healthy and pass one Rs100 payment through the bank, production then gets the very same images, and GitHub is asked
 // to publish the Android release (.github/workflows/release.yml). Each step runs only if everything before it passed. The result is posted on the commit in GitHub (status "jenkins"), so developers see it on their PR
 // or on main without a Jenkins login.
 pipeline {
