@@ -134,6 +134,7 @@ services:
 
   migrate:
     build: { context: .., dockerfile: deploy/Dockerfile, target: core }
+    image: amfa-migrate:${AMFA_TAG:-latest}
     <<: *hardening
     restart: "no"
     environment:
@@ -147,7 +148,7 @@ services:
   # the core's role (amfa_app) is deliberately not allowed to DELETE from the append-only audit tables; nothing else uses this role
   # at run time, and this container has no published port.
   retention:
-    image: amfa-core   # the core's own image (built by the core service), not a third copy of the 5 GB image
+    image: amfa-core:${AMFA_TAG:-latest}   # the core's own image (built by the core service), not a third copy of the 5 GB image
     <<: *hardening
     environment:
       <<: *core-env
@@ -159,6 +160,7 @@ services:
 
   core:
     build: { context: .., dockerfile: deploy/Dockerfile, target: core }
+    image: amfa-core:${AMFA_TAG:-latest}
     <<: *hardening
     environment: *core-env
     volumes: ["coredata:/var/lib/amfa"]
@@ -177,6 +179,7 @@ services:
 
   face:
     build: { context: .., dockerfile: deploy/Dockerfile, target: face }
+    image: amfa-face:${AMFA_TAG:-latest}
     <<: *hardening
     environment:
       <<: *factor-env
@@ -187,6 +190,7 @@ services:
 
   voice:
     build: { context: .., dockerfile: deploy/Dockerfile, target: voice }
+    image: amfa-voice:${AMFA_TAG:-latest}
     <<: *hardening
     environment:
       <<: *factor-env
@@ -199,6 +203,7 @@ services:
 
   ueba:
     build: { context: .., dockerfile: deploy/Dockerfile, target: ueba }
+    image: amfa-ueba:${AMFA_TAG:-latest}
     <<: *hardening
     environment:
       <<: *factor-env
@@ -209,6 +214,7 @@ services:
 
   bands:                             # the band switch (amfa/bands/service.py): reachable from the core only, on the internal network
     build: { context: .., dockerfile: deploy/Dockerfile, target: bands }
+    image: amfa-bands:${AMFA_TAG:-latest}
     <<: *hardening
     environment:
       AMFA_ENV: production

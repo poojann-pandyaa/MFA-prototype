@@ -202,3 +202,6 @@ def test_the_report_has_every_measure_and_band(compared):
 def test_the_comparison_never_touches_the_live_model_store(compared):
     live = scorer.root()
     assert not any(p.name.startswith(("exact-", "bands4-")) for p in live.glob("*")) if live.exists() else True
+
+
+pytestmark = pytest.mark.slow    # trains a model from scratch: run with  pytest -m slow

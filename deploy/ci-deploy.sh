@@ -1,32 +1,44 @@
 #!/usr/bin/env bash
-# Continuous deploy, run by the Jenkinsfile (inside the Jenkins container on the VM) after the tests pass on main:  bash deploy/ci-deploy.sh <commit-sha>
+# Continuous deploy, run by the Jenkinsfile (inside the Jenkins container on the VM) after the tests pass on main:
+#   AMFA_STACK=test bash deploy/ci-deploy.sh <commit-sha>     the testing stack first (the Jenkinsfile smoke-tests it next)
+#   AMFA_STACK=prod bash deploy/ci-deploy.sh <commit-sha>     then production, on the very same images
 # Uses the host Docker socket; $AMFA_APP_DIR is bind-mounted at the same path in the container so compose's relative mounts resolve on the host.
-# Updates the checkout to that commit, rebuilds, restarts, waits for /readyz, and rolls back to the previous commit if it never comes up.
-# Needs a finished first install (bash deploy/vm-deploy.sh): deploy/.env, deploy/demo-bank.env and models/ stay in place (gitignored).
+#
+# Images are tagged with the commit (amfa-<service>:<sha12>, AMFA_TAG in the compose files) and built once: the production deploy
+# reuses what the testing stack ran. A stack that comes up is recorded in deploy/.last-good-<stack>; one that never answers /readyz
+# goes back to that commit's images (rebuilt only if they were pruned). Images of commits no stack runs any more are removed.
+# Needs a finished first install of that stack (deploy/vm-deploy.sh, with AMFA_STACK=test for testing): its env files stay in place.
 set -euo pipefail
-SHA=${1:?usage: ci-deploy.sh <commit-sha>}
+SHA=${1:?usage: [AMFA_STACK=prod|test] ci-deploy.sh <commit-sha>}
 APP=${AMFA_APP_DIR:-$HOME/adaptive-mfa}
 REPO=${AMFA_REPO:-https://github.com/poojann-pandyaa/MFA-prototype.git}
 cd "$APP"
 # The bind-mounted checkout is owned by the host user, not the Jenkins user: tell git that is fine (env form, no global config).
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$APP"
-[ -f deploy/.env ] && [ -f deploy/demo-bank.env ] || { echo "run deploy/vm-deploy.sh once first" >&2; exit 1; }
 
 # The first install may have been copied in without git: adopt it in place (tracked files only; models/.env are untouched).
 [ -d .git ] || { git init -q && git remote add origin "$REPO"; }
-PREV=$(git rev-parse -q --verify HEAD || true)
+WAS=$(git rev-parse -q --verify HEAD || true)
 git fetch -q --depth 50 origin main
 git merge-base --is-ancestor "$SHA" FETCH_HEAD || { echo "$SHA is not on main" >&2; exit 1; }
 git fetch -q --depth 1 origin "$SHA" 2>/dev/null || true
+git reset -q --hard "$SHA"                       # stack.sh and the compose files of the commit being deployed
 
-C="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml -f deploy/docker-compose.vm.yml --env-file deploy/.env"
-grep -q '^AMFA_TLS=internal' deploy/.env && C="$C -f deploy/docker-compose.selfsigned.yml"
-SERVICES="postgres-core postgres-factors redis redis-factors migrate face voice ueba core retention caddy demo-bank"
+. deploy/stack.sh                                # STACK, ENVF, BANKENV, STACK_FILES for AMFA_STACK=prod|test
+[ -f "$ENVF" ] && [ -f "$BANKENV" ] || { echo "run AMFA_STACK=$STACK bash deploy/vm-deploy.sh once first" >&2; exit 1; }
+GOOD=deploy/.last-good-$STACK                    # gitignored
+PREV=$(cat "$GOOD" 2>/dev/null || echo "$WAS")   # before the first recorded deploy: whatever the checkout held
 
-release() {  # check out $1, build, start, and wait for the core to answer
+C="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml -f deploy/docker-compose.vm.yml --env-file $ENVF"
+grep -q '^AMFA_TLS=internal' "$ENVF" && C="$C -f deploy/docker-compose.selfsigned.yml"
+C="$C $STACK_FILES"
+SERVICES="postgres-core postgres-factors redis redis-factors migrate face voice ueba core retention caddy demo-bank"   # core brings bands
+
+release() {  # check out $1, start it on its own images (building them only if missing), and wait for the core to answer
   git reset -q --hard "$1"
-  set -a; . deploy/.env; set +a
-  $C build
+  set -a; . "$ENVF"; set +a
+  export AMFA_TAG=${1:0:12}
+  docker image inspect "amfa-core:$AMFA_TAG" >/dev/null 2>&1 || $C build
   $C up -d $SERVICES
   for _ in $(seq 60); do
     $C exec -T core python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=3)" 2>/dev/null && return 0
@@ -35,14 +47,24 @@ release() {  # check out $1, build, start, and wait for the core to answer
   return 1
 }
 
-echo "==> deploying $SHA (was ${PREV:-nothing})"
-if release "$SHA"; then
-  $C ps --format 'table {{.Service}}\t{{.Status}}'
+prune() {  # keep the images of the commit each stack runs, plus :latest (manual vm-deploy.sh runs); remove the rest
+  local keep img
+  keep=" latest $(cut -c1-12 deploy/.last-good-* 2>/dev/null | tr '\n' ' ') "
+  docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^amfa-(core|migrate|face|voice|ueba|bands|demo-bank):' | while read -r img; do
+    case "$keep" in *" ${img#*:} "*) ;; *) docker rmi "$img" >/dev/null 2>&1 || true ;; esac
+  done
   docker image prune -f >/dev/null
-  echo "==> deployed $SHA"
-elif [ -n "$PREV" ]; then
-  echo "==> $SHA did not come up: rolling back to $PREV" >&2
-  release "$PREV" && echo "==> rolled back to $PREV" >&2
+}
+
+echo "==> deploying $SHA to $STACK (was ${PREV:-nothing})"
+if release "$SHA"; then
+  echo "$SHA" > "$GOOD"
+  $C ps --format 'table {{.Service}}\t{{.Status}}'
+  prune
+  echo "==> $STACK runs $SHA"
+elif [ -n "$PREV" ] && [ "$PREV" != "$SHA" ]; then
+  echo "==> $SHA did not come up on $STACK: rolling back to $PREV" >&2
+  release "$PREV" && echo "==> $STACK rolled back to $PREV" >&2
   exit 1
 else
   exit 1
