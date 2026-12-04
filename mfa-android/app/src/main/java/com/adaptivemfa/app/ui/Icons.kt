@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 /** The web bank's stroke icons (examples/demo_bank/static/js/ui.js), same paths, 24 x 24, 2 px round strokes. */
 private val PATHS = mapOf(
     "back" to "M15 18l-6-6 6-6", "close" to "M6 6l12 12M18 6L6 18", "chevron" to "M9 6l6 6-6 6",
-    "up" to "M6 15l6-6 6 6", "down" to "M6 9l6 6 6-6",
+    "up" to "M6 15l6-6 6 6", "down" to "M6 9l6 6 6-6", "grip" to "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
     "mic" to "M9 2.5h6v12H9zM5 11a7 7 0 0 0 14 0M12 18v3.5", "keyboard" to "M2.5 6h19v12h-19zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
     "send" to "M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z", "bill" to "M6 2h12v20l-3-2-3 2-3-2-3 2V2zM9 7h6M9 11h6M9 15h3",
     "payee" to "M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 21c1-4 4-6 7-6s6 2 7 6M19 8v6M16 11h6",
