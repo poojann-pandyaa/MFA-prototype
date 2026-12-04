@@ -1,0 +1,5 @@
+# Changes to these paths need the owner's review. Everything else can be approved by any collaborator.
+/Jenkinsfile                       @poojann-pandyaa
+/deploy/                           @poojann-pandyaa
+/.github/                          @poojann-pandyaa
+/mfa-android/app/build.gradle.kts  @poojann-pandyaa

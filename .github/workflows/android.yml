@@ -1,16 +1,15 @@
 name: android
 
 # Builds the Android app so anyone can install it on a phone.
-#   - every push or pull request that touches mfa-android: build + unit tests, APK kept as a workflow artifact
-#   - a tag like android-v1.2.0: also publishes the APK on a GitHub Release (Releases > Assets > AdaptiveMFA-*.apk)
+#   - every pull request, and every push that touches mfa-android: build + unit tests, APK kept as a workflow artifact
+#     (runs on every pull request so `apk` can be a required check on main)
+#   - signed release APKs are published by release.yml, not here
 #   - "Run workflow" by hand: choose the bank address the app starts with
 on:
   push:
     branches: [integration, main]
-    tags: ["android-v*"]
     paths: ["mfa-android/**", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["mfa-android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
     inputs:
       bank_url:
@@ -24,8 +23,6 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write          # attach the APK to a release
     defaults:
       run:
         working-directory: mfa-android
@@ -46,11 +43,7 @@ jobs:
       - name: Version and bank address
         id: meta
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then
-            name="${GITHUB_REF#refs/tags/android-v}"
-          else
-            name="0.0.${GITHUB_RUN_NUMBER}-dev"
-          fi
+          name="0.0.${GITHUB_RUN_NUMBER}-dev"
           bank="${{ github.event.inputs.bank_url }}"
           if [ -z "$bank" ]; then bank="${{ vars.AMFA_BANK_URL }}"; fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
@@ -74,14 +67,3 @@ jobs:
         with:
           name: AdaptiveMFA-${{ steps.meta.outputs.name }}
           path: mfa-android/AdaptiveMFA-*.apk
-
-      - name: Publish on the release
-        if: startsWith(github.ref, 'refs/tags/android-v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: mfa-android/AdaptiveMFA-*.apk
-          generate_release_notes: true
-          body: |
-            Install on any Android 8+ phone: download the APK, open it, and allow "install unknown apps" for your browser or file manager.
-            The app starts pointed at `${{ steps.meta.outputs.bank }}`; change it in Settings to the address of your AMFA demo bank.
-            This build is signed with a debug key, so installing a newer build over an older one may need an uninstall first.
