@@ -13,16 +13,33 @@ from __future__ import annotations
 from typing import Optional
 
 from .context import Band, Context, Factor, Plan, TxnType
-from .risk.collection_bands import band_of
+from .risk.collection_bands import band_of, edges_or_default
 from .risk.threat import REVIEW_LEVEL, hard_signals
 from .rules import select_by_rules
 
 MONEY = {TxnType.TRANSFER, TxnType.PAYMENT, TxnType.CARD_NOT_PRESENT}
 LEVELS = ("T0", "T1", "T2", "T3", "T4")
 
-# what the rules call low, medium and high value, by collection band: the same split as the bank's default bands (Rs 10,000 and
-# Rs 1 lakh), so the rules ask exactly what they would for a bank on its defaults
+# what the rules call low, medium and high value: Rs 10,000 and Rs 1 lakh (the split of the default edges, and the bank's default
+# amount bands). Always by the default edges, never the bank's own band edges, so choosing edges can never change what the rules
+# ask for: the rules' minimum, and every row's rules_level, mean the same at every bank.
 RULES_BAND = {0: Band.LOW, 1: Band.LOW, 2: Band.MEDIUM, 3: Band.HIGH}
+BAND_ORDER = {Band.LOW: 0, Band.MEDIUM: 1, Band.HIGH: 2}
+
+
+def edges(ctx: Context) -> tuple[int, ...]:
+    """The bank's band edges for this payment (the default when the context carries none)."""
+    return edges_or_default(ctx.policy.bandEdgesMinor)
+
+
+def payment_band(ctx: Context) -> int:
+    """This payment's band at the bank's edges: the band of the 24-hour total, this payment included. Unknown: the top band."""
+    return band_of(ctx.transaction.exposureMinor, edges(ctx))
+
+
+def rules_band(ctx: Context) -> Band:
+    """The amount band the rules decide by: the 24-hour total at the default edges (RULES_BAND). An unknown total is HIGH."""
+    return RULES_BAND[band_of(ctx.transaction.exposureMinor)]
 
 
 def level_of(required: list[Factor], held: bool) -> str:
@@ -37,9 +54,9 @@ def level_of(required: list[Factor], held: bool) -> str:
     return "T1" if Factor.UEBA in required else "T0"
 
 
-def rules_plan(ctx: Context, band: int) -> Plan:
-    """The rules-only plan, with the payment's collection band as its amount band."""
-    t = ctx.transaction.model_copy(update={"amountBand": RULES_BAND[band]})
+def rules_plan(ctx: Context) -> Plan:
+    """The rules-only plan, with the payment's 24-hour total as its amount band (rules_band)."""
+    t = ctx.transaction.model_copy(update={"amountBand": rules_band(ctx)})
     return select_by_rules(ctx.model_copy(update={"transaction": t}))
 
 
@@ -52,7 +69,6 @@ def model_level(plan: Plan) -> str:
     return REVIEW_LEVEL if plan.escalate == "MANUAL_REVIEW" else lvl
 
 
-BAND_ORDER = {Band.LOW: 0, Band.MEDIUM: 1, Band.HIGH: 2}
 COLLECTING, ELIGIBLE, MODEL = "COLLECTING", "ELIGIBLE", "MODEL"
 
 
@@ -81,7 +97,7 @@ def apply(plan: Plan, ctx: Context) -> Plan:
     plan.bandState = state
     if state is None or state == MODEL or plan.source == "learning":
         return plan
-    rules = rules_plan(ctx, band_of(ctx.transaction.exposureMinor))
+    rules = rules_plan(ctx)
     added = [f for f in rules.required if f not in plan.required]
     if added:
         plan.required = list(plan.required) + added
@@ -134,8 +150,8 @@ def view(ctx: Context, plan: Plan, features: Optional[dict]) -> Optional[dict]:
     if ctx.transaction.type not in MONEY:
         return None
     f = features or {}
-    band = band_of(ctx.transaction.exposureMinor)          # this payment plus the last 24 h; unknown is the top band
-    rules = rules_plan(ctx, band)
+    band = payment_band(ctx)               # this payment plus the last 24 h, at the bank's edges; unknown is the top band
+    rules = rules_plan(ctx)
     if f.get("payee_risk_flag") == 1:
         payee = "FLAGGED"
     else:
@@ -150,4 +166,5 @@ def view(ctx: Context, plan: Plan, features: Optional[dict]) -> Optional[dict]:
             "payeeKind": payee, "deviceKind": device,
             "hardSign": bool(hard_signals(f)),
             "mode": effective_state(ctx, plan) or COLLECTING,
-            "modelVersion": model_version(plan)}
+            "modelVersion": model_version(plan),
+            "edges": list(edges(ctx))}

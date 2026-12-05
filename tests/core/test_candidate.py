@@ -127,7 +127,7 @@ def test_no_candidate_scoring_with_the_switch_off_or_for_account_changes(models)
 def test_with_no_candidate_nothing_is_added(models):
     models(Stub(V1))
     assert set(decide(ctx(), features={}).bandView) == {"band", "rulesLevel", "modelLevel", "payeeKind", "deviceKind", "hardSign",
-                                                       "mode", "modelVersion"}
+                                                       "mode", "modelVersion", "edges"}
 
 
 # ---- the learning row keeps its answer -------------------------------------------------------------------------------------------

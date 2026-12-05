@@ -25,9 +25,10 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, or_, select
 
-from amfa.bands.models import BandCandidate, BandGateState, LearningRow
+from amfa.bands.models import BandCandidate, BandEdges, BandGateState, LearningRow
 from amfa.engine.policy import BandGate
-from amfa.engine.risk.collection_bands import BANDS, TOP, label
+from amfa.engine.risk.collection_bands import BANDS, TOP, edges_or_default, rupees
+from amfa.engine.risk.collection_bands import label as band_label
 
 COLLECTING, ELIGIBLE, MODEL, APPROVED = "COLLECTING", "ELIGIBLE", "MODEL", "APPROVED"
 CAUGHT = {"T2", "T3", "T4"}
@@ -60,6 +61,34 @@ class Events(list):
     def cancel(self, tenant: Optional[str], band: Optional[int], kinds: tuple[str, ...]) -> None:
         """Pending two-person requests of these kinds (for this bank and band; None: all) are void."""
         self.append({"kind": "cancel_requests", "tenant": tenant, "band": band, "kinds": list(kinds)})
+
+
+# ---- a bank's edges ------------------------------------------------------------------------------------------------------------
+
+def edges_of(bs, tenant_id: str) -> tuple[int, ...]:
+    """The edges this bank's band data is sorted by: as last set by the core, else the default."""
+    row = bs.get(BandEdges, tenant_id)
+    return edges_or_default(row.edges if row is not None else None)
+
+
+def set_edges(bs, tenant_id: str, edges, now: float) -> None:
+    e = list(edges_or_default(edges))
+    row = bs.get(BandEdges, tenant_id)
+    if row is None:
+        bs.add(BandEdges(tenant_id=tenant_id, edges=e, changed_at=now))
+    elif list(row.edges or []) != e:
+        row.edges, row.changed_at = e, now
+    bs.flush()
+
+
+def label(bs, tenant_id: str, band: int) -> str:
+    """The band in words at this bank's edges, for what the band switch reports."""
+    return band_label(band, edges_of(bs, tenant_id))
+
+
+def top_name(bs, tenant_id: str) -> str:
+    """The top band in short, at this bank's edges: "₹1 lakh+"."""
+    return rupees(edges_of(bs, tenant_id)[-1]) + "+"
 
 
 # ---- grading ---------------------------------------------------------------------------------------------------------------
@@ -187,6 +216,7 @@ def evaluate(bs, tenant_id: str, collection, timezone: str, version: Optional[st
         return {}
     tz = ZoneInfo(timezone)
     cand = candidate if candidate != version else None
+    set_edges(bs, tenant_id, getattr(collection, "edgesMinor", None), now)
     out = {}
     for band in BANDS:
         gate = collection.topGate if band == TOP else collection.gate
@@ -304,8 +334,8 @@ def approve_candidate(bs, tenant_id: str, band: int, version: str, approved_by: 
 
 def _watch_model(bs, st: BandGateState, g: Grade, week: str, now: float, ev: Events) -> None:
     if st.band == TOP and _top_breach(bs, st):
-        fallback(bs, st.tenant_id, st.band, "the model let through a fraud in the ₹1 lakh+ band that the rules would have stopped",
-                 now, ev)
+        fallback(bs, st.tenant_id, st.band, f"the model let through a fraud in the {top_name(bs, st.tenant_id)} band that the "
+                 "rules would have stopped", now, ev)
         return
     if loses(g):
         if st.losing_week != week:                       # one lost grading counts per week, like the passes
@@ -315,7 +345,8 @@ def _watch_model(bs, st: BandGateState, g: Grade, week: str, now: float, ev: Eve
     if st.band != TOP and (st.losing or 0) >= FALLBACK_AFTER_LOSSES:
         fallback(bs, st.tenant_id, st.band, f"the model did worse than the rules in {st.losing} weekly gradings in a row", now, ev)
     elif st.band == TOP and loses(g):
-        fallback(bs, st.tenant_id, st.band, "the model did worse than the rules in the ₹1 lakh+ band", now, ev)
+        fallback(bs, st.tenant_id, st.band, f"the model did worse than the rules in the {top_name(bs, st.tenant_id)} band",
+                 now, ev)
 
 
 def _top_breach(bs, st: BandGateState) -> bool:
@@ -339,8 +370,8 @@ def fallback(bs, tenant_id: str, band: int, reason: str, now: float, ev: Events,
     ev.cancel(tenant_id, band, ("BAND_TO_MODEL",))
     ev.audit(actor, "band_gate.fallback", f"{tenant_id}:{band}", {"band": band, "from": before, "to": COLLECTING, "reason": reason},
              tenant_id)
-    ev.security(tenant_id, "HIGH" if band == TOP else "MEDIUM", "BAND_SWITCH_FALLBACK", f"{label(band)}: back to the rules ({reason})",
-                now)
+    ev.security(tenant_id, "HIGH" if band == TOP else "MEDIUM", "BAND_SWITCH_FALLBACK",
+                f"{label(bs, tenant_id, band)}: back to the rules ({reason})", now)
     bs.flush()
     return True
 
@@ -357,8 +388,8 @@ def model_changed(bs, st: BandGateState, version: str, now: float, ev: Events) -
              {"band": st.band, "from": before, "to": COLLECTING, "fromVersion": old, "toVersion": version}, st.tenant_id)
     if before == MODEL:
         ev.security(st.tenant_id, "HIGH" if st.band == TOP else "MEDIUM", "BAND_MODEL_CHANGED",
-                    f"{label(st.band)}: the risk model changed from {old} to {version}; back to the rules until the new version "
-                    f"earns it", now)
+                    f"{label(bs, st.tenant_id, st.band)}: the risk model changed from {old} to {version}; back to the rules "
+                    "until the new version earns it", now)
     bs.flush()
 
 
@@ -371,8 +402,8 @@ def after_fraud_label(bs, row: LearningRow, now: float, ev: Events) -> None:
         return
     st = bs.get(BandGateState, (row.tenant_id, TOP))
     if st is not None and st.state == MODEL and row.model_version == st.model_version:
-        fallback(bs, row.tenant_id, TOP, "the model let through a fraud in the ₹1 lakh+ band that the rules would have stopped",
-                 now, ev)
+        fallback(bs, row.tenant_id, TOP, f"the model let through a fraud in the {top_name(bs, row.tenant_id)} band that the "
+                 "rules would have stopped", now, ev)
 
 
 def decision_state(bs, tenant_id: str, band: int, now: float) -> tuple[str, Optional[str]]:
@@ -445,7 +476,8 @@ def promotion_plan(bs, tenant_ids: list[str], candidate: str) -> dict[str, list[
             now_state = st.state if st is not None else COLLECTING
             cand_state = bc.state if bc is not None and bc.version == candidate else COLLECTING
             after = MODEL if cand_state == APPROVED else ELIGIBLE if cand_state == ELIGIBLE else COLLECTING
-            rows.append({"band": band, "label": label(band), "now": now_state, "nowVersion": st.model_version if st else None,
+            rows.append({"band": band, "label": label(bs, tenant_id, band), "now": now_state,
+                         "nowVersion": st.model_version if st else None,
                          "candidate": cand_state, "after": after, "drop": now_state == MODEL and after != MODEL})
         out[tenant_id] = rows
     return out
@@ -474,8 +506,8 @@ def promote(bs, plan: dict[str, list[dict]], candidate: str, timezones: dict[str
                       "approvedBy": bc.approved_by if carried else None}, tenant_id)
             if row["drop"]:
                 ev.security(tenant_id, "HIGH" if row["band"] == TOP else "MEDIUM", "BAND_MODEL_CHANGED",
-                            f"{label(row['band'])}: the risk model was promoted to {candidate}, which had not earned this band; "
-                            f"back to the rules", now)
+                            f"{label(bs, tenant_id, row['band'])}: the risk model was promoted to {candidate}, which had not "
+                            "earned this band; back to the rules", now)
     bs.execute(delete(BandCandidate))
     ev.cancel(None, None, ("CANDIDATE_FOR_BAND", "BAND_TO_MODEL"))
     bs.flush()

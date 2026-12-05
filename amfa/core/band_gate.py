@@ -26,7 +26,7 @@ from amfa.bands.engine import (ACTOR, APPROVED, CAUGHT, COLLECTING, DUE_AFTER_S,
 from amfa.core import audit, db
 from amfa.engine.policy import TenantPolicy
 from amfa.engine.risk import scorer
-from amfa.engine.risk.collection_bands import BANDS, TOP, label
+from amfa.engine.risk.collection_bands import BANDS, TOP, label, range_of
 
 PROMOTER = "system:promotion"
 REQUEST_TTL_S = 72 * 3600
@@ -166,6 +166,20 @@ def _policy_of(s, tenant_id: str) -> TenantPolicy:
     return TenantPolicy.model_validate(t.policy)
 
 
+def _name(s, tenant_id: str, band: int) -> str:
+    """The band in words at the bank's own edges; the default edges if the bank cannot be read."""
+    try:
+        return label(band, _policy_of(s, tenant_id).collection.edges())
+    except Exception:
+        return label(band)
+
+
+def edges_changed(old, new) -> bool:
+    """Does a change to the `collection` section move a band edge? That is never a plain save, nor a relaxing request: it has its
+    own two-person change, which sorts the stored rows again and sends every band whose range moved back to the rules."""
+    return tuple(old.edgesMinor) != tuple(new.edgesMinor)
+
+
 def request_model(s, tenant_id: str, band: int, operator_id: str, now: Optional[float] = None) -> db.BandSwitchRequest:
     """First of two people: ask for an ELIGIBLE band to be decided by the model."""
     now = now or time.time()
@@ -176,14 +190,14 @@ def request_model(s, tenant_id: str, band: int, operator_id: str, now: Optional[
         raise GateError("SWITCH_OFF", "the band switch is off for this bank")
     st = band_store.for_session(s).band(tenant_id, band)
     if st is None or st["state"] != ELIGIBLE:
-        raise GateError("NOT_ELIGIBLE", f"{label(band)} is {st['state'] if st else COLLECTING}, not ELIGIBLE: it has not earned "
-                                        "the model")
+        raise GateError("NOT_ELIGIBLE", f"{label(band, policy.collection.edges())} is {st['state'] if st else COLLECTING}, "
+                                        "not ELIGIBLE: it has not earned the model")
     version = active_version()
     if version is None:
         raise GateError("NO_MODEL", "no risk model can be loaded, so there is nothing to approve")
     if st["model_version"] != version:
-        raise GateError("MODEL_CHANGED", f"{label(band)} was graded on {st['model_version']}, but {version} decides now: it has "
-                                         "not earned this version yet")
+        raise GateError("MODEL_CHANGED", f"{label(band, policy.collection.edges())} was graded on {st['model_version']}, but "
+                                         f"{version} decides now: it has not earned this version yet")
     pending = _pending(s, tenant_id, "BAND_TO_MODEL", band, now)
     if pending is not None and (pending.payload or {}).get("modelVersion") == version:
         return pending
@@ -206,7 +220,8 @@ def request_candidate(s, tenant_id: str, band: int, operator_id: str, now: Optio
     bc = band_store.for_session(s).candidate(tenant_id, band)
     if bc is None or bc["version"] != version or bc["state"] != ELIGIBLE:
         shown = bc["state"] if bc is not None and bc["version"] == version else COLLECTING
-        raise GateError("NOT_ELIGIBLE", f"the candidate {version} has not earned {label(band)} ({shown})")
+        raise GateError("NOT_ELIGIBLE",
+                        f"the candidate {version} has not earned {label(band, policy.collection.edges())} ({shown})")
     pending = _pending(s, tenant_id, "CANDIDATE_FOR_BAND", band, now)
     if pending is not None and (pending.payload or {}).get("candidateVersion") == version:
         return pending
@@ -225,6 +240,8 @@ def request_policy(s, tenant_id: str, collection: dict, operator_id: str, now: O
         TenantPolicy.model_validate(policy.model_dump(mode="json") | {"collection": new.model_dump(mode="json")})
     except ValueError as exc:
         raise GateError("POLICY_INVALID", str(exc)[:500], 422) from None
+    if edges_changed(policy.collection, new):
+        raise GateError("EDGES_CHANGE", "the band edges are changed through their own two-person band edge change, not here")
     if not relaxes(policy.collection, new):
         raise GateError("NOT_RELAXING", "this change does not relax the band switch: save it as a normal policy change")
     # the section as it stands now goes with the request: if anything changes it before approval, the approver would be signing off
@@ -278,12 +295,12 @@ def _approve_model(s, r: db.BandSwitchRequest, operator_id: str, now: float) -> 
                                          "earned the new version")
     if not policy.collection.enabled or st is None or st["state"] != ELIGIBLE:
         r.status = "CANCELLED"
-        raise GateError("NOT_ELIGIBLE", f"{label(r.band)} is no longer ELIGIBLE")
+        raise GateError("NOT_ELIGIBLE", f"{label(r.band, policy.collection.edges())} is no longer ELIGIBLE")
     code = store.move_to_model(r.tenant_id, r.band, asked, this_week(now, ZoneInfo(policy.timezone)), now)
     if code:                                            # it changed between the check and the move: refused by the store itself
         r.status = "CANCELLED"
         s.flush()
-        raise GateError(code, f"{label(r.band)} can no longer be moved to {asked}")
+        raise GateError(code, f"{label(r.band, policy.collection.edges())} can no longer be moved to {asked}")
     audit.record(f"operator:{operator_id}", "band_gate.model", f"{r.tenant_id}:{r.band}",
                  {"band": r.band, "request": r.id, "requestedBy": r.requested_by, "approvedBy": operator_id,
                   "modelVersion": asked}, r.tenant_id, s=s)
@@ -300,12 +317,12 @@ def _approve_candidate(s, r: db.BandSwitchRequest, operator_id: str, now: float)
         raise GateError("MODEL_CHANGED", f"this request was for the candidate {asked}, but the candidate now is {version}")
     if bc["state"] != ELIGIBLE:
         r.status = "CANCELLED"
-        raise GateError("NOT_ELIGIBLE", f"the candidate is {bc['state']} in {label(r.band)}, not ELIGIBLE")
+        raise GateError("NOT_ELIGIBLE", f"the candidate is {bc['state']} in {_name(s, r.tenant_id, r.band)}, not ELIGIBLE")
     code = store.approve_candidate(r.tenant_id, r.band, asked, f"{r.requested_by},{operator_id}", now)
     if code:
         r.status = "CANCELLED"
         s.flush()
-        raise GateError(code, f"the candidate {asked} can no longer be trusted in {label(r.band)}")
+        raise GateError(code, f"the candidate {asked} can no longer be trusted in {_name(s, r.tenant_id, r.band)}")
     audit.record(f"operator:{operator_id}", "band_candidate.approved", f"{r.tenant_id}:{r.band}",
                  {"band": r.band, "request": r.id, "version": asked, "requestedBy": r.requested_by, "approvedBy": operator_id},
                  r.tenant_id, s=s)
@@ -367,14 +384,17 @@ def _candidate_view(store, tenant_id: str, band: int) -> Optional[dict]:
 def view(s, tenant_id: str, policy: TenantPolicy) -> list[dict]:
     """Per band, for the admin console: state and figures, with every count under SMALL shown as "<10" and no rate built on one."""
     store = band_store.for_session(s)
+    edges = policy.collection.edges()
     out = []
     for band in BANDS:
         gate = policy.collection.topGate if band == TOP else policy.collection.gate
+        low, high = range_of(band, edges)
         st = store.band(tenant_id, band)
         f = (st["figures"] if st else None) or {}
         genuine, fraud = f.get("genuine", 0), f.get("fraud", 0)
         out.append({
-            "band": band, "label": label(band), "state": st["state"] if st else COLLECTING,
+            "band": band, "label": label(band, edges), "fromMinor": low, "belowMinor": high,
+            "state": st["state"] if st else COLLECTING,
             "streak": st["streak"] if st else 0, "needs": gate.model_dump(), "modelVersion": st["model_version"] if st else None,
             "evaluatedAt": int(st["evaluated_at"]) if st and st["evaluated_at"] else None,
             "genuine": _shown(genuine), "fraud": _shown(fraud), "weeks": f.get("weeks", 0),

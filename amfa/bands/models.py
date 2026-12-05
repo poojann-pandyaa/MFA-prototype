@@ -30,7 +30,7 @@ class LearningRow(BandBase):
     __tablename__ = "learning_row"
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(40), index=True)
-    band: Mapped[int] = mapped_column(Integer, index=True)              # 0..3, engine/risk/collection_bands.py
+    band: Mapped[int] = mapped_column(Integer, index=True)              # 0..3 at the bank's edges, engine/risk/collection_bands.py
     band_vs_usual: Mapped[str] = mapped_column(String(12))              # NEW, LOWER, SAME, ONE_HIGHER, TWO_HIGHER
     payee_kind: Mapped[str] = mapped_column(String(8))                  # KNOWN, NEW, FLAGGED
     device_kind: Mapped[str] = mapped_column(String(8))                 # KNOWN, NEW, HELPER
@@ -82,6 +82,16 @@ class BandCandidate(BandBase):
     figures: Mapped[dict] = mapped_column(JSON, default=dict)
     approved_by: Mapped[Optional[str]] = mapped_column(String(90), nullable=True)       # both operators
     approved_at: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+
+
+class BandEdges(BandBase):
+    """Where one bank's four bands split, as the band data was last sorted by (collection.edgesMinor, three amounts in paise). Only
+    so the band switch can name a band in what it reports; a bank with no row here is on the default edges. Set by the core when
+    it grades the bank and when an edge change is applied."""
+    __tablename__ = "band_edges"
+    tenant_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    edges: Mapped[list] = mapped_column(JSON)
+    changed_at: Mapped[float] = mapped_column(Float, default=now)
 
 
 # columns added to these tables after they were first created: (schema version, table, column, SQL type)

@@ -6,6 +6,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .risk.collection_bands import DEFAULT_EDGES_MINOR
 from .context import (ActionFloor, Appetite, Band, Factor, OrgCtx, Regulatory, Segment, TxnType,
                       max_floor)
 
@@ -132,7 +133,8 @@ class BandGate(BaseModel):
 
 
 class CollectionPolicy(BaseModel):
-    """The band switch. Every payment is recorded only by amount band (amfa/engine/risk/collection_bands.py), and the model may lower
+    """The band switch. Every payment is recorded only by amount band (amfa/engine/risk/collection_bands.py, at the bank's own
+    edges), and the model may lower
     a band's checks below the rules only once that band has passed its gate. Off by default: with it off nothing changes."""
     model_config = ConfigDict(extra="forbid")
     enabled: bool = False
@@ -140,12 +142,25 @@ class CollectionPolicy(BaseModel):
     topGate: BandGate = Field(default_factory=lambda: BandGate(minGenuine=10_000, minFraud=200))   # band 3, Rs 1 lakh and above
     dailyRowsPerCustomer: int = Field(default=10, ge=1, le=50)            # rows one customer can add in a day, so no one can flood a band
     retentionDays: int = Field(default=365, ge=90, le=1825)               # anonymous rows; at least the grading window plus label maturity
+    # where the four bands split: three amounts in paise, the lower edges of bands 1, 2 and 3. Always four bands; only the ranges
+    # are the bank's. Never changed by a plain policy save: an edge change needs two people (amfa/core/band_gate.py), and the
+    # platform's ceiling on the top band is checked then (collection_bands.check_edges).
+    edgesMinor: list[int] = Field(default_factory=lambda: list(DEFAULT_EDGES_MINOR), min_length=3, max_length=3)
+
+    @field_validator("edgesMinor")
+    @classmethod
+    def edges_are_bands(cls, v):
+        from .risk.collection_bands import check_shape
+        return list(check_shape(v))
 
     @model_validator(mode="after")
     def top_band_needs_as_much(self):
         if not self.topGate.at_least(self.gate):
             raise ValueError("collection.topGate may not ask for less evidence than collection.gate in any field")
         return self
+
+    def edges(self) -> tuple[int, ...]:
+        return tuple(self.edgesMinor)
 
 
 class PayeeReputation(BaseModel):

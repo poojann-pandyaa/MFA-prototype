@@ -109,7 +109,7 @@ def test_the_lakh_band_may_ask_for_more():
 
 
 @pytest.mark.parametrize("section", [
-    {"edgesMinor": [1_000_00, 10_000_00, 1_00_000_00]},          # the edges are not a setting
+    {"edgesMinor": [1_000_00, 10_000_00, 1_00_000_00]},          # an edge under the Rs 2,000 floor
     {"gate": {"minGenuine": 5_000, "simulatedCounts": True}},     # nor a way to count simulated fraud
     {"surprise": 1},
 ])
