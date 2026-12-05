@@ -480,9 +480,9 @@ class BandSwitchRequest(Base):
     __tablename__ = "band_switch_request"
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(40), index=True)
-    kind: Mapped[str] = mapped_column(String(16))                         # BAND_TO_MODEL, POLICY
+    kind: Mapped[str] = mapped_column(String(16))                         # BAND_TO_MODEL, CANDIDATE_FOR_BAND, POLICY, EDGES
     band: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    payload: Mapped[dict] = mapped_column(JSON, default=dict)             # POLICY: the new collection section
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)             # POLICY: the new collection section; EDGES: edges, base
     status: Mapped[str] = mapped_column(String(12), default="PENDING")    # PENDING, APPROVED, CANCELLED
     requested_by: Mapped[str] = mapped_column(String(40))
     requested_at: Mapped[float] = mapped_column(Float, default=now)
