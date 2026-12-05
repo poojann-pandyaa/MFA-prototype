@@ -30,7 +30,7 @@ class LearningRow(BandBase):
     __tablename__ = "learning_row"
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(40), index=True)
-    band: Mapped[int] = mapped_column(Integer, index=True)              # 0..3, engine/risk/collection_bands.py
+    band: Mapped[int] = mapped_column(Integer, index=True)              # 0..3 at the bank's edges, engine/risk/collection_bands.py
     band_vs_usual: Mapped[str] = mapped_column(String(12))              # NEW, LOWER, SAME, ONE_HIGHER, TWO_HIGHER
     payee_kind: Mapped[str] = mapped_column(String(8))                  # KNOWN, NEW, FLAGGED
     device_kind: Mapped[str] = mapped_column(String(8))                 # KNOWN, NEW, HELPER
@@ -84,10 +84,44 @@ class BandCandidate(BandBase):
     approved_at: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
 
+class BandEdges(BandBase):
+    """Where one bank's four bands split, as the band data was last sorted by (collection.edgesMinor, three amounts in paise). Only
+    so the band switch can name a band in what it reports; a bank with no row here is on the default edges. Set by the core when
+    it grades the bank and when an edge change is applied."""
+    __tablename__ = "band_edges"
+    tenant_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    edges: Mapped[list] = mapped_column(JSON)
+    changed_at: Mapped[float] = mapped_column(Float, default=now)
+
+
+class BandResort(BandBase):
+    """A re-sort of one bank's rows to new band edges, while it is being sent (amfa/bands/engine.py, resort_*). Open only between
+    the core's first and last call; gone once it is applied or replaced."""
+    __tablename__ = "band_resort"
+    tenant_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    job: Mapped[str] = mapped_column(String(32))
+    old_edges: Mapped[list] = mapped_column(JSON)
+    new_edges: Mapped[list] = mapped_column(JSON)
+    started_at: Mapped[float] = mapped_column(Float, default=now)
+
+
+class BandResortLink(BandBase):
+    """One row's band at the new edges, as the core worked it out from the payment it belongs to, waiting for its re-sort to be
+    applied. Holds only a link the row already has and a band number; deleted with its re-sort."""
+    __tablename__ = "band_resort_link"
+    job: Mapped[str] = mapped_column(String(32), primary_key=True)
+    link: Mapped[str] = mapped_column(String(64), primary_key=True)
+    band: Mapped[int] = mapped_column(Integer)
+    # when the row's labels arrived: [[day, label, source], ...] in the order they came, the day a whole number of days since 1970
+    # (UTC). Only so a replayed weekly grading counts a label only if it had arrived by then; gone with the re-sort.
+    history: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+
+
 # columns added to these tables after they were first created: (schema version, table, column, SQL type)
 UPGRADES = [
     (6, "learning_row", "model_version", "VARCHAR(64)"),
     (6, "band_gate", "model_version", "VARCHAR(64)"),
     (6, "learning_row", "candidate_level", "VARCHAR(2)"),
     (6, "learning_row", "candidate_version", "VARCHAR(64)"),
+    (7, "band_resort_link", "history", "JSON"),
 ]

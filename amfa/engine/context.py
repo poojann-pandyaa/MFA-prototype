@@ -179,6 +179,9 @@ class Policy(BaseModel):
     bandState: Optional[str] = None
     # for a band on MODEL, the risk model version it was approved on: it is trusted only if that is the version scoring the payment
     bandModelVersion: Optional[str] = None
+    # the bank's band edges (collection.edgesMinor), so this payment is put in the same band it will be recorded and graded in;
+    # None is the default edges
+    bandEdgesMinor: Optional[list[int]] = None
     # the customer's own check ladder (amfa/core/ladder.py): extra checks per risk band (LOW, MEDIUM, HIGH), the order they want
     # to be asked in, and face or voice when either would do. Add-only: it never removes a check anything else asked for.
     customerExtras: dict[str, list[Factor]] = Field(default_factory=dict)

@@ -120,7 +120,7 @@ so the model has only ever seen simulated customers.
 | | Customer readiness (built before) | Band switch (built now) |
 |---|---|---|
 | Whose data | this customer's own payments | every customer's payments in one amount band, as anonymous rows |
-| What it needs | about 25–76 of their payments on 3+ separate days | 5,000 genuine payments, 100 real fraud reports and 8 weeks per band (double for ₹1 lakh+), and the model beating the rules 4 weeks running |
+| What it needs | about 25–76 of their payments on 3+ separate days | 5,000 genuine payments, 100 real fraud reports and 8 weeks per band (double for the top band, ₹1 lakh+ by default), and the model beating the rules 4 weeks running |
 | Until it passes | the learning plan: phone key, limits, hard signs | the stricter of the rules and the model |
 | Who moves it | automatic | automatic to ELIGIBLE, then two operators |
 

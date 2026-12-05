@@ -6,6 +6,8 @@ Made by `python scripts/replay_band_switch.py` (see `amfa/demo/band_replay.py` f
   two simulated operators approve a band the night it becomes eligible.
 - **Simulated:** the customers. Their numbers show that the mechanism works and what it costs, not how a real bank's customers or
   criminals behave.
+- **Bands:** both runs use the default edges (₹2,000 / ₹10,000 / ₹1 lakh). A bank may choose its own (see
+  [rbi-banded-data-collection.md](rbi-banded-data-collection.md), section 9); the replay takes them from the policy it is given.
 
 ## What the two runs show
 

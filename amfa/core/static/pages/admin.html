@@ -90,6 +90,7 @@
         <li><button type="button" data-view="customers" data-perm="events:read">Customers</button></li>
         <li class="nav-sep" aria-hidden="true"></li>
         <li><button type="button" data-view="policy" data-perm="policy:read">Policy</button></li>
+        <li><button type="button" data-view="bands" data-perm="policy:read">Band switch</button></li>
         <li><button type="button" data-view="prompt" data-perm="policy:read">Prompt preview</button></li>
         <li><button type="button" data-view="integrations" data-perm="keys:manage">API keys &amp; webhooks</button></li>
         <li><button type="button" data-view="audit" data-perm="audit:read">Audit log</button></li>
@@ -366,6 +367,62 @@
             <h3 id="h-policy-history">History</h3>
             <div id="policy-history"></div>
           </aside>
+        </div>
+      </section>
+
+      <section id="view-bands" class="view" hidden aria-labelledby="h-bands">
+        <div class="view-head">
+          <h2 id="h-bands">Band switch</h2>
+          <div class="toolbar">
+            <button type="button" class="btn btn-sm" data-reload="bands">Refresh</button>
+          </div>
+        </div>
+        <p class="muted small">Every payment is recorded by its amount band. There are always four bands; the bank chooses where they split. A band is decided by the rules until the model has earned it on real payments. Changing the edges needs two operators: one asks, a different one approves.</p>
+        <div id="bands-status" class="view-body"></div>
+
+        <div class="card">
+          <h3>Amount bands</h3>
+          <div id="bands-ranges"></div>
+          <form id="edges-form" class="stack card-gap" novalidate>
+            <fieldset id="edges-fieldset" class="plain">
+              <legend class="label">Change where the bands split</legend>
+              <p id="edges-readonly" class="notice" hidden>Your role can see the bands but not ask for a change.</p>
+              <div class="grid-3">
+                <div class="field">
+                  <label for="edge-1">Band 1 starts at (₹)</label>
+                  <input id="edge-1" type="number" min="2000" step="1" inputmode="numeric" required>
+                </div>
+                <div class="field">
+                  <label for="edge-2">Band 2 starts at (₹)</label>
+                  <input id="edge-2" type="number" min="2001" step="1" inputmode="numeric" required>
+                </div>
+                <div class="field">
+                  <label for="edge-3">Band 3, the top band, starts at (₹)</label>
+                  <input id="edge-3" type="number" min="2002" step="1" inputmode="numeric" required>
+                </div>
+              </div>
+              <p id="edges-limits" class="hint"></p>
+              <div id="edges-live"></div>
+              <p id="edges-invalid" class="error small" role="alert" hidden></p>
+              <div class="row">
+                <button type="button" id="edges-preview" class="btn">Preview change</button>
+                <button type="submit" id="edges-ask" class="btn btn-primary">Ask for this change</button>
+                <button type="button" id="edges-reset" class="btn">Back to the current edges</button>
+              </div>
+            </fieldset>
+          </form>
+          <div id="edges-preview-body" class="card-gap" role="status"></div>
+          <div id="edges-result" role="status"></div>
+        </div>
+
+        <div class="card">
+          <h3>Waiting for a second operator</h3>
+          <div id="bands-requests"></div>
+        </div>
+
+        <div class="card">
+          <h3>Where each band stands</h3>
+          <div id="bands-gates"></div>
         </div>
       </section>
 

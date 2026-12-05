@@ -39,9 +39,12 @@ def test_rules_and_model_are_put_on_the_same_scale(required, held, level):
 
 
 def test_the_view_holds_only_the_band_two_levels_and_four_small_categories():
+    # "edges": the bank's band edges the band was worked out at, so a payment that settles after an edge change can be put in the
+    # band it belongs to then. The view stays on the decision in the core; the learning row never carries it.
     v = band_switch.view(ctx(), Plan(source="model", threatLevel="T1"), {})
-    assert set(v) == {"band", "rulesLevel", "modelLevel", "payeeKind", "deviceKind", "hardSign", "mode", "modelVersion"}
-    assert v == {"band": 0, "rulesLevel": "T0", "modelLevel": "T1", "payeeKind": "KNOWN", "deviceKind": "KNOWN", "hardSign": False, "mode": "COLLECTING", "modelVersion": None}
+    assert set(v) == {"band", "rulesLevel", "modelLevel", "payeeKind", "deviceKind", "hardSign", "mode", "modelVersion", "edges"}
+    assert v == {"band": 0, "rulesLevel": "T0", "modelLevel": "T1", "payeeKind": "KNOWN", "deviceKind": "KNOWN", "hardSign": False, "mode": "COLLECTING", "modelVersion": None,
+                 "edges": [2_000_00, 10_000_00, 1_00_000_00]}
 
 
 @pytest.mark.parametrize("t", [TxnType.ADD_BENEFICIARY, TxnType.CHANGE_LIMIT, TxnType.PROFILE_CHANGE, TxnType.DEVICE_BINDING])

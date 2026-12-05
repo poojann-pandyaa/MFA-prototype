@@ -50,6 +50,28 @@ from Rs 20,000 payments decide how Rs 50 lakh payments are checked.
 bank's customers. Whether the model knows an individual customer is still the readiness test of section 11.3. The model chooses a
 customer's checks only when both have passed.
 
+## Also in section 11.5: each bank chooses its own bands
+
+The four bands above are the default. A bank may move the edges between them, because one split does not suit every bank: a small
+bank might use Rs 0–2,000, Rs 2,000–10,000, Rs 10,000–50,000 and Rs 50,000+, a large one Rs 0–50,000, Rs 50,000–1 lakh, Rs 1–3 lakh
+and Rs 3 lakh+.
+
+**What may be chosen.** There are always four bands. The first edge is at least Rs 2,000, and the top band starts at or below
+Rs 5 lakh, a ceiling the platform sets and the bank cannot. The top band always needs the stricter evidence.
+
+**Two people.** One operator asks in the admin console, where a preview shows what the change does to each band, and a second
+operator approves. No single person, and no API key, can move an edge.
+
+**The data already collected is kept.** When the edges change, every stored record is moved to its new band, worked out from the
+payment the bank still holds; the amount itself never leaves the core. A record whose payment is gone is kept only if its whole old
+band fits one new band. So collecting continues from where it was instead of starting again.
+
+**Trust is not carried over by accident.** A band whose range stays the same keeps everything it has earned. A band whose range
+changes now holds other payments, so it goes back to the rules at once, and its past weekly gradings are replayed on the records as
+they are now sorted. A past week counts a fraud report only if the report had arrived by then; where that is not known, the replay
+takes the answer worse for the model. A band can therefore be eligible again straight away if the evidence was already there, but
+it is never moved back to the model without two people.
+
 ## Also in section 11.5: when the model is updated
 
 A band trusts the version of the model that earned it, not "the model". New weights do not take over a band just because they are
@@ -85,6 +107,7 @@ collecting and gets the stricter checks. A small deployment can still run it ins
 | Two people to relax | Moving a band to the model, turning the band switch off, or asking it for less evidence needs two different operators, and is refused on every other path (the bank's API key, a single operator, even a platform operator). A request is void if the settings change before it is approved. | The one change that lowers friction for many customers at once cannot be made by one person or one stolen key. |
 | Model updates earn trust | A band trusts only the model version graded and approved on it. A new version watches as a candidate, earns each band on its own answers and is trusted by two operators. Promotion keeps trusted bands with no gap and sends the rest back to the rules. Weights made active any other way are never trusted. | New weights cannot quietly lower checks in bands where they were never tested. |
 | A service of its own | The band records and band states live in a separate service with its own database, network and keys. Only the core can call it, with signed requests that cannot be replayed, and every request is checked field by field so nothing identifying can be sent to it. If it is slow or down, payments get the stricter plan and operator actions are refused. | The store that would be shared with analysts holds nothing else, and losing it can only add checks. |
+| Two people to move a band edge | A bank's band edges change only when one operator asks and a different one approves. The records already collected move to their new bands without any amount leaving the core; a band whose range changes goes back to the rules, and its past gradings are replayed, never more kindly than they really ran. | Choosing the bands must not be a way to put large payments under a model that was never judged on them. |
 | Fails towards the rules | A missing, unreadable or stale band state (not graded for 48 hours) is decided by the rules. A model band that loses two weekly gradings goes back on its own; the Rs 1 lakh band goes back on the first fraud the model let through. | Security that fails open is worse than none (section 8.7). |
 
 ## Add to section 17 (How it was tested), a new paragraph
@@ -108,6 +131,12 @@ collecting and gets the stricter checks. A small deployment can still run it ins
 
 The live smoke test passes all 83 checks with the switch on and off.
 
+**Each bank's own bands.** 237 more automated tests cover choosing the edges: banks with different splits, the Rs 2,000 floor and
+the Rs 5 lakh ceiling, records moved to their new bands (and placed by their old band, or removed, when their payment is gone),
+nothing half-applied when the band service fails, bands kept or sent back, the replay of past gradings, and the two-person change
+through the admin console's API. A randomized test checks, figure by figure, that a replayed week is never graded more kindly than
+the real grading on that day was.
+
 ## Also for section 17: exact amounts or bands?
 
 The band switch keeps exact amounts in the decision and stores only bands in its anonymous records. A system that knew *every*
@@ -130,7 +159,7 @@ So the design keeps exact amounts where decisions are made, and bands where data
 - **The two smallest bands will probably stay on the rules.** In both replays the model missed more fraud than the rules in Rs 0–2,000 and Rs 2,000–10,000. That is by design on the model's side: it keeps small payments light. The rules ask for a face check for every new payee. The cost is that 27% and 39% of honest customers' payments in those bands meet a face check or more, against 6% and 14% with the model alone. A small allowance for those bands (they hold about 0.2% of the fraud money) was considered and rejected: the switch never accepts a known loss in fraud caught.
 - **Collecting costs friction.** Until a band earns the model, honest customers in it are asked for more. The bank sees the figure per band.
 - **Small banks may never switch the big bands.** At a realistic fraud rate, the Rs 1 lakh band of a small bank may never reach 200 reported fraud cases. It then stays on the stricter rules, which is the intended outcome.
-- **No console screen yet.** The admin API and the command line show each band's state and figures; a page in the admin console is still to build.
+- **Moving an edge can cost time.** A band whose range changes goes back to the rules. If the fraud reports it needs came in late, or the payments are older than 90 days, the replay cannot credit them and the band earns the model again week by week.
 
 ## Change in section 19 (What comes next), step 1
 
@@ -144,6 +173,7 @@ real outcomes before it may lower checks there."
 | Band switch | The rule that the model may lower checks for an amount band only after real payments at that bank show it does at least as well as the rules. |
 | Collecting | A band's state until it has earned the model: the stricter of the rules and the model decides. |
 | Eligible | A band that has passed its gate four weeks running and waits for two operators to move it to the model. |
+| Band edges | Where a bank's four amount bands split. Chosen by the bank within the platform's limits, and changed only by two operators. |
 
 ## For the bank's privacy notice (not the biometric consent)
 

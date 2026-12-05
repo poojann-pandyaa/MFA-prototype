@@ -179,9 +179,19 @@ activated by hand. [dataset-evaluation.md](dataset-evaluation.md) tests it on fi
 The bank gives us no data to train the model on, so the model (trained on simulated customers) is not trusted to **lower** checks
 until real payments show it can.
 
-- **Bands.** Every payment is put in one of four amount bands: ₹0–2,000, ₹2,000–10,000, ₹10,000–1 lakh, ₹1 lakh and above. The
-  band is the higher of the payment's own and the band of its 24-hour total, so a split payment never drops a band. The edges are
-  fixed in code (`engine/risk/collection_bands.py`).
+- **Bands.** Every payment is put in one of four amount bands, by default ₹0–2,000, ₹2,000–10,000, ₹10,000–1 lakh, ₹1 lakh and
+  above. The band is the higher of the payment's own and the band of its 24-hour total, so a split payment never drops a band
+  (`engine/risk/collection_bands.py`).
+- **Each bank's own edges.** A bank may choose where its four bands split (`collection.edgesMinor`): the first edge at least
+  ₹2,000, the top band starting at or below the platform's ceiling (₹5 lakh, `AMFA_BAND_TOP_CEILING_MINOR`). A change needs two
+  operators (the console's Band switch page, or `/admin/api/band-edges`). On approval:
+  - the rows already collected are sorted into the new bands from the payments the core holds, sending the band data only links
+    and band numbers;
+  - a band whose range is the same keeps everything;
+  - a band whose range changed goes back to the rules, and its past weekly gradings are replayed, never more kindly than they ran,
+    so it can be ELIGIBLE again without starting from zero.
+
+  What the rules ask for stays on the fixed ₹10,000 / ₹1 lakh split at every bank.
 - **Collecting.** Until a band has earned the model, its payments get every check of the model's plan plus every check the rules
   ask for (`engine/band_switch.py`, `engine/decide.py`). It is never weaker than the model alone; a test sweeps 7,200 situations.
 - **Grading.** Each night, each band's anonymous rows are graded: the rules against the model on the same payments, counting only

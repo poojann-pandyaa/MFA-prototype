@@ -69,9 +69,38 @@ class Row(Strict):
     link_expires_at: float
 
 
+EDGES = Field(min_length=3, max_length=3)
+LINK = r"^[0-9a-f]{64}$"
+
+
 class AddRow(Strict):
     fields: Row
     now: float
+    edges: Optional[list[int]] = Field(default=None, min_length=3, max_length=3)    # None: a row built before banks chose edges
+
+
+class ResortBegin(Strict):
+    tenantId: str = ID
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
+    oldEdges: list[int] = EDGES
+    newEdges: list[int] = EDGES
+    now: float
+
+
+class ResortStage(Strict):
+    tenantId: str = ID
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
+    pairs: list[list] = Field(max_length=10_000)          # [link, band] or [link, band, [[day, label, source], ...]]
+
+
+class ResortApply(Strict):
+    tenantId: str = ID
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
+    now: float
+    collection: Optional[dict] = None          # the bank's gates, for replaying the weekly gradings of a band whose range changed
+    timezone: str = Field(default="UTC", max_length=64)
+    version: Optional[str] = VERSION
+    candidate: Optional[str] = VERSION
 
 
 class Label(Strict):
@@ -269,11 +298,45 @@ def promote(b: Promote):
         return {"events": list(ev)}
 
 
+@app.post("/v1/edges", dependencies=AUTH)
+def edges(b: Tenant):
+    with bdb.session() as bs:
+        return {"edges": list(engine.edges_of(bs, b.tenantId))}
+
+
+@app.post("/v1/resort/begin", dependencies=AUTH)
+def resort_begin(b: ResortBegin):
+    with bdb.session() as bs:
+        return {"error": engine.resort_begin(bs, b.tenantId, b.job, b.oldEdges, b.newEdges, b.now)}
+
+
+@app.post("/v1/resort/stage", dependencies=AUTH)
+def resort_stage(b: ResortStage):
+    import re
+    def ok(p):
+        return (len(p) in (2, 3) and isinstance(p[0], str) and re.match(LINK, p[0]) is not None
+                and not isinstance(p[1], bool) and p[1] in engine.BANDS and (len(p) == 2 or engine.history_ok(p[2])))
+    if not all(ok(p) for p in b.pairs):
+        raise ApiError(422, "BAD_PAIR",
+                       "every entry is a 64-character link, a band from 0 to 3 and, optionally, its labels' history")
+    with bdb.session() as bs:
+        return {"error": engine.resort_stage(bs, b.tenantId, b.job, b.pairs)}
+
+
+@app.post("/v1/resort/apply", dependencies=AUTH)
+def resort_apply(b: ResortApply):
+    ev = Events()
+    with bdb.session() as bs:
+        collection = CollectionPolicy.model_validate(b.collection) if b.collection is not None else None
+        return {"result": engine.resort_apply(bs, b.tenantId, b.job, b.now, ev, collection, b.timezone, b.version, b.candidate),
+                "events": list(ev)}
+
+
 @app.post("/v1/rows", dependencies=AUTH)
 def add_row(b: AddRow):
     ev = Events()
     with bdb.session() as bs:
-        row = engine.add_row(bs, b.fields.model_dump(), b.now, ev)
+        row = engine.add_row(bs, b.fields.model_dump(), b.now, ev, b.edges)
         return {"stored": row is not None, "id": row.id if row is not None else None, "events": list(ev)}
 
 

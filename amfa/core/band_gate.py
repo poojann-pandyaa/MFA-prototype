@@ -26,7 +26,8 @@ from amfa.bands.engine import (ACTOR, APPROVED, CAUGHT, COLLECTING, DUE_AFTER_S,
 from amfa.core import audit, db
 from amfa.engine.policy import TenantPolicy
 from amfa.engine.risk import scorer
-from amfa.engine.risk.collection_bands import BANDS, TOP, label
+from amfa.engine.risk.collection_bands import (BANDS, DEFAULT_EDGES_MINOR, EDGE_FLOOR_MINOR, TOP, band_of, check_edges,
+                                               edges_or_default, label, labels, range_of, top_edge_ceiling_minor)
 
 PROMOTER = "system:promotion"
 REQUEST_TTL_S = 72 * 3600
@@ -67,6 +68,223 @@ def apply_events(s, events: list[dict]) -> None:
     s.flush()
 
 
+# ---- sorting the rows again after an edge change -------------------------------------------------------------------------------
+
+def bands_at(s, tenant_id: str, edges) -> dict[str, int]:
+    """Every payment of this bank the core still holds a decision for, as {its row's link: its band at [edges]}. The band comes from
+    the 24-hour total the payment was decided with (stored on its decision), exactly as the band was worked out then; an unknown
+    total is the top band, as it was then. Only the link and the band leave this function, never an amount."""
+    from amfa.core.learning_store import link_of
+    e = edges_or_default(edges)
+    return {link_of(txn_id): band_of(exposure, e) for txn_id, exposure in _exposures(s, tenant_id).items()}
+
+
+def _exposures(s, tenant_id: str) -> dict[str, object]:
+    """{payment id: the 24-hour total it was decided with}, for every payment of the bank the band switch saw (its latest
+    decision). Never leaves the core."""
+    latest: dict[str, tuple[int, object]] = {}
+    q = (select(db.Decision.id, db.Decision.transaction_id, db.Decision.context, db.Decision.plan)
+         .where(db.Decision.tenant_id == tenant_id).execution_options(yield_per=1000))
+    for did, txn_id, ctx, plan in s.execute(q):
+        if not isinstance((plan or {}).get("bandView"), dict):          # not a payment the band switch saw: it has no row
+            continue
+        if txn_id not in latest or did > latest[txn_id][0]:
+            latest[txn_id] = (did, ((ctx or {}).get("transaction") or {}).get("exposureMinor"))
+    return {t: exposure for t, (_, exposure) in latest.items()}
+
+
+def label_histories(s, tenant_id: str) -> dict[str, list[list]]:
+    """When each of this bank's payments' labels arrived, as {its row's link: [[day, label, source], ...]} in the order they came,
+    the day a whole number of days (UTC). Only labels a row may carry. Lets a replayed weekly grading count a label only if it had
+    arrived by then (amfa/bands/engine.grade_as_of)."""
+    from amfa.bands.engine import LABELS
+    from amfa.core.learning_store import link_of
+    out: dict[str, list[list]] = {}
+    q = (select(db.RiskLabel.transaction_id, db.RiskLabel.label, db.RiskLabel.source, db.RiskLabel.reported_at)
+         .where(db.RiskLabel.tenant_id == tenant_id).order_by(db.RiskLabel.reported_at, db.RiskLabel.id))
+    for txn_id, lab, src, at in s.execute(q):
+        if lab in LABELS and src in LABEL_SOURCES and at is not None:
+            out.setdefault(txn_id, []).append([int(at // 86_400), lab, src])
+    return {link_of(t): h[-20:] for t, h in out.items()}
+
+
+def resort(s, tenant_id: str, old_edges, new_edges, actor: str = ACTOR, now: Optional[float] = None,
+           policy: Optional[TenantPolicy] = None) -> dict:
+    """Sort this bank's stored rows from [old_edges] to [new_edges] (amfa/bands/engine.py, resort_*), so collecting continues
+    where it was instead of starting again, and settle the bands in the same transaction: a band whose range is unchanged keeps its
+    state and approvals; one whose range changed goes back to the rules, then its weekly gradings are replayed on the rows as they
+    are now (amfa/bands/engine.edges_changed). Rows still waiting in the outbox are sorted the same way. Raises GateError if the
+    band data is not sorted by [old_edges] or the re-sort cannot be applied; BandsUnavailable if the band service cannot be
+    reached. [policy] gives the gates and time zone (the bank's stored policy if not given)."""
+    now = now or time.time()
+    policy = policy or _policy_of(s, tenant_id)
+    old, new = edges_or_default(old_edges), edges_or_default(new_edges)
+    store = band_store.for_session(s)
+    pairs = bands_at(s, tenant_id, new)
+    job = uuid.uuid4().hex
+    err = store.resort_begin(tenant_id, job, old, new, now)
+    if err:
+        raise GateError(err, "the band data is not sorted by the edges this change starts from: ask again")
+    histories = label_histories(s, tenant_id)
+    err = store.resort_stage(tenant_id, job, [(link, band, histories.get(link, [])) for link, band in sorted(pairs.items())])
+    if err:
+        raise GateError(err, "the re-sort was replaced by another one: ask again")
+    result, events = store.resort_apply(tenant_id, job, now, policy.collection, policy.timezone, active_version(),
+                                        scorer.candidate_version())
+    if not isinstance(result, dict) or result.get("error"):
+        raise GateError((result or {}).get("error") or "RESORT_FAILED", "the rows could not be sorted to the new edges: ask again")
+    result = dict(result) | {"outbox": _resort_outbox(s, tenant_id, old, new, pairs)}
+    apply_events(s, events)
+    audit.record(actor, "band_edges.resort", tenant_id, {"from": list(old), "to": list(new), **result}, tenant_id, s=s)
+    return result
+
+
+def _resort_outbox(s, tenant_id: str, old: tuple, new: tuple, pairs: dict[str, int]) -> dict:
+    """Rows waiting in the outbox for the band service get the same treatment as stored ones: the band their payment belongs in at
+    the new edges, else the band their whole old range fits in, else they are dropped."""
+    from amfa.bands.engine import _contained
+    out = {"moved": 0, "dropped": 0}
+    for it in s.execute(select(db.BandOutbox).where(db.BandOutbox.kind == "ROW")).scalars().all():
+        payload = dict(it.payload or {})
+        fields = dict(payload.get("fields") or {})
+        if fields.get("tenant_id") != tenant_id or edges_or_default(payload.get("edges")) != old:
+            continue
+        band = pairs.get(fields.get("link"))
+        if band is None:
+            band = _contained(fields.get("band"), old, new) if fields.get("band") in BANDS else None
+        if band is None:
+            s.delete(it)
+            out["dropped"] += 1
+            continue
+        it.payload = payload | {"fields": fields | {"band": band}, "edges": list(new)}
+        out["moved"] += 1
+    s.flush()
+    return out
+
+
+def _lock_tenant(s, tenant_id: str) -> db.Tenant:
+    """The bank's row, locked for the rest of the transaction and read as last saved. An edge change and a re-sort take this lock
+    first, so two of them (or one and the core catching up) never run at once, and each sees the other's result."""
+    t = s.execute(select(db.Tenant).where(db.Tenant.id == tenant_id).with_for_update()
+                  .execution_options(populate_existing=True)).scalars().first()
+    if t is None:
+        raise GateError("TENANT_NOT_FOUND", "no such tenant", 404)
+    return t
+
+
+def ensure_sorted(s, tenant_id: str, policy: Optional[TenantPolicy] = None, now: Optional[float] = None) -> Optional[dict]:
+    """If the band data is sorted by other edges than the bank's (an edge change saved in the core whose re-sort never reached the
+    band service, or band data from before a bank's edges were set), sort it to the bank's edges now. None when it already was.
+    The bank's edges are read under its lock as last saved, never from [policy], so an edge change being approved at this moment
+    is waited for rather than undone."""
+    if band_store.for_session(s).edges(tenant_id) == (policy.collection.edges() if policy else None):
+        return None
+    policy = TenantPolicy.model_validate(_lock_tenant(s, tenant_id).policy)
+    want = policy.collection.edges()
+    have = band_store.for_session(s).edges(tenant_id)
+    if have == want:
+        return None
+    return resort(s, tenant_id, have, want, now=now, policy=policy)
+
+
+# ---- changing a bank's edges: two people -----------------------------------------------------------------------------------------
+
+EDGES_KIND = "EDGES"
+
+
+def edges_status(s, tenant_id: str, now: Optional[float] = None) -> dict:
+    """The bank's edges as they are, what it may choose, and any edge change waiting for a second operator."""
+    now = now or time.time()
+    edges = _policy_of(s, tenant_id).collection.edges()
+    pending = _pending(s, tenant_id, EDGES_KIND, None, now)
+    return {"edgesMinor": list(edges), "labels": list(labels(edges)),
+            "ranges": [list(range_of(b, edges)) for b in BANDS], "defaultMinor": list(DEFAULT_EDGES_MINOR),
+            "floorMinor": EDGE_FLOOR_MINOR, "topCeilingMinor": top_edge_ceiling_minor(),
+            "pending": None if pending is None else {"id": pending.id, "edgesMinor": pending.payload.get("edges"),
+                                                     "requestedBy": pending.requested_by, "expiresAt": int(pending.expires_at)}}
+
+
+def _checked(edges) -> tuple[int, ...]:
+    try:
+        return check_edges(edges)
+    except (TypeError, ValueError) as exc:
+        raise GateError("EDGES_INVALID", str(exc), 422) from None
+
+
+def preview_edges(s, tenant_id: str, edges) -> dict:
+    """What changing the bank's edges to [edges] would do, before anyone asks for it: per band its range now and after, whether it
+    keeps its state or goes back to the rules (and loses any approval), and how many of the payments the core still holds would be
+    in it (fewer than 10 shown as "<10"). Rows whose payment is gone are placed by their old range alone, or dropped (see
+    resort)."""
+    policy = _policy_of(s, tenant_id)
+    old, new = policy.collection.edges(), _checked(edges)
+    if new == old:
+        raise GateError("EDGES_UNCHANGED", "these are the bank's edges already")
+    from amfa.bands.engine import changed_bands
+    changed = set(changed_bands(old, new))
+    store = band_store.for_session(s)
+    now_in, after_in, moving = {b: 0 for b in BANDS}, {b: 0 for b in BANDS}, {b: 0 for b in BANDS}
+    for exposure in _exposures(s, tenant_id).values():
+        a, b = band_of(exposure, old), band_of(exposure, new)
+        now_in[a] += 1
+        after_in[b] += 1
+        moving[b] += a != b
+    out = []
+    for b in BANDS:
+        st = store.band(tenant_id, b)
+        bc = store.candidate(tenant_id, b)
+        state = st["state"] if st else COLLECTING
+        out.append({"band": b, "now": label(b, old), "after": label(b, new), "fromRange": list(range_of(b, old)),
+                    "toRange": list(range_of(b, new)), "changed": b in changed, "state": state,
+                    "stateAfter": "back to the rules, then its evidence is replayed" if b in changed else "kept",
+                    "losesModel": b in changed and state == MODEL,
+                    "losesCandidateApproval": b in changed and bc is not None and bc.get("state") == APPROVED,
+                    "payments": _shown(after_in[b]), "paymentsNow": _shown(now_in[b]), "movingIn": _shown(moving[b])})
+    return {"fromMinor": list(old), "toMinor": list(new), "bands": out, "enabled": policy.collection.enabled}
+
+
+def request_edges(s, tenant_id: str, edges, operator_id: str, now: Optional[float] = None) -> db.BandSwitchRequest:
+    """First of two people: ask for the bank's edges to change. One edge change waits at a time: asking again replaces it."""
+    now = now or time.time()
+    policy = _policy_of(s, tenant_id)
+    old, new = policy.collection.edges(), _checked(edges)
+    if new == old:
+        raise GateError("EDGES_UNCHANGED", "these are the bank's edges already")
+    pending = _pending(s, tenant_id, EDGES_KIND, None, now)
+    if pending is not None:
+        pending.status = "CANCELLED"
+    return _request(s, tenant_id, EDGES_KIND, None, {"edges": list(new), "base": list(old)}, operator_id, now)
+
+
+def _approve_edges(s, r: db.BandSwitchRequest, operator_id: str, now: float) -> dict:
+    """Second of two people: the bank's rows are sorted to the new edges and its bands settle (resort), then its policy carries
+    the new edges, as one change. Re-checked here: the edges must still be the ones the request started from, and the new ones
+    must still be allowed (the platform's ceiling may have moved)."""
+    t = _lock_tenant(s, r.tenant_id)
+    policy = TenantPolicy.model_validate(t.policy)
+    base, new = tuple((r.payload or {}).get("base") or ()), tuple((r.payload or {}).get("edges") or ())
+    if policy.collection.edges() != base:
+        r.status = "CANCELLED"
+        s.flush()
+        raise GateError("EDGES_CHANGED", "the band edges changed after this request: ask again")
+    try:
+        new = check_edges(new)
+    except (TypeError, ValueError) as exc:
+        r.status = "CANCELLED"
+        s.flush()
+        raise GateError("EDGES_INVALID", f"these edges are no longer allowed: {exc}", 422) from None
+    actor = f"operator:{r.requested_by}+operator:{operator_id}"
+    have = band_store.for_session(s).edges(r.tenant_id)          # normally the base; if the band data is behind, from where it is
+    result = resort(s, r.tenant_id, have, new, actor=actor, now=now, policy=policy)
+    updated = TenantPolicy.model_validate(t.policy | {"collection": t.policy.get("collection", {}) | {"edgesMinor": list(new)}})
+    t.policy = updated.model_dump(mode="json")
+    t.policy_version += 1
+    s.add(db.PolicyVersion(tenant_id=t.id, version=t.policy_version, policy=t.policy, created_by=actor[:80]))
+    audit.record(actor, "policy.update", t.id, {"version": t.policy_version, "changed": ["collection"], "twoPerson": True,
+                                                "edges": {"from": list(base), "to": list(new)}}, t.id, s=s)
+    return result
+
+
 # ---- grading ---------------------------------------------------------------------------------------------------------------
 
 def evaluate(s, tenant_id: str, policy: TenantPolicy, now: Optional[float] = None) -> dict:
@@ -76,6 +294,7 @@ def evaluate(s, tenant_id: str, policy: TenantPolicy, now: Optional[float] = Non
     version = active_version()
     if version is None:
         return {}
+    ensure_sorted(s, tenant_id, policy, now)
     out, events = band_store.for_session(s).evaluate(tenant_id, policy.collection, policy.timezone, version,
                                                      scorer.candidate_version(), now)
     apply_events(s, events)
@@ -166,6 +385,20 @@ def _policy_of(s, tenant_id: str) -> TenantPolicy:
     return TenantPolicy.model_validate(t.policy)
 
 
+def _name(s, tenant_id: str, band: int) -> str:
+    """The band in words at the bank's own edges; the default edges if the bank cannot be read."""
+    try:
+        return label(band, _policy_of(s, tenant_id).collection.edges())
+    except Exception:
+        return label(band)
+
+
+def edges_changed(old, new) -> bool:
+    """Does a change to the `collection` section move a band edge? That is never a plain save, nor a relaxing request: it has its
+    own two-person change, which sorts the stored rows again and sends every band whose range moved back to the rules."""
+    return tuple(old.edgesMinor) != tuple(new.edgesMinor)
+
+
 def request_model(s, tenant_id: str, band: int, operator_id: str, now: Optional[float] = None) -> db.BandSwitchRequest:
     """First of two people: ask for an ELIGIBLE band to be decided by the model."""
     now = now or time.time()
@@ -176,14 +409,14 @@ def request_model(s, tenant_id: str, band: int, operator_id: str, now: Optional[
         raise GateError("SWITCH_OFF", "the band switch is off for this bank")
     st = band_store.for_session(s).band(tenant_id, band)
     if st is None or st["state"] != ELIGIBLE:
-        raise GateError("NOT_ELIGIBLE", f"{label(band)} is {st['state'] if st else COLLECTING}, not ELIGIBLE: it has not earned "
-                                        "the model")
+        raise GateError("NOT_ELIGIBLE", f"{label(band, policy.collection.edges())} is {st['state'] if st else COLLECTING}, "
+                                        "not ELIGIBLE: it has not earned the model")
     version = active_version()
     if version is None:
         raise GateError("NO_MODEL", "no risk model can be loaded, so there is nothing to approve")
     if st["model_version"] != version:
-        raise GateError("MODEL_CHANGED", f"{label(band)} was graded on {st['model_version']}, but {version} decides now: it has "
-                                         "not earned this version yet")
+        raise GateError("MODEL_CHANGED", f"{label(band, policy.collection.edges())} was graded on {st['model_version']}, but "
+                                         f"{version} decides now: it has not earned this version yet")
     pending = _pending(s, tenant_id, "BAND_TO_MODEL", band, now)
     if pending is not None and (pending.payload or {}).get("modelVersion") == version:
         return pending
@@ -206,7 +439,8 @@ def request_candidate(s, tenant_id: str, band: int, operator_id: str, now: Optio
     bc = band_store.for_session(s).candidate(tenant_id, band)
     if bc is None or bc["version"] != version or bc["state"] != ELIGIBLE:
         shown = bc["state"] if bc is not None and bc["version"] == version else COLLECTING
-        raise GateError("NOT_ELIGIBLE", f"the candidate {version} has not earned {label(band)} ({shown})")
+        raise GateError("NOT_ELIGIBLE",
+                        f"the candidate {version} has not earned {label(band, policy.collection.edges())} ({shown})")
     pending = _pending(s, tenant_id, "CANDIDATE_FOR_BAND", band, now)
     if pending is not None and (pending.payload or {}).get("candidateVersion") == version:
         return pending
@@ -225,6 +459,8 @@ def request_policy(s, tenant_id: str, collection: dict, operator_id: str, now: O
         TenantPolicy.model_validate(policy.model_dump(mode="json") | {"collection": new.model_dump(mode="json")})
     except ValueError as exc:
         raise GateError("POLICY_INVALID", str(exc)[:500], 422) from None
+    if edges_changed(policy.collection, new):
+        raise GateError("EDGES_CHANGE", "the band edges are changed through their own two-person band edge change, not here")
     if not relaxes(policy.collection, new):
         raise GateError("NOT_RELAXING", "this change does not relax the band switch: save it as a normal policy change")
     # the section as it stands now goes with the request: if anything changes it before approval, the approver would be signing off
@@ -251,6 +487,11 @@ def approve(s, request_id: str, operator_id: str, now: Optional[float] = None) -
         _approve_model(s, r, operator_id, now)
     elif r.kind == "CANDIDATE_FOR_BAND":
         _approve_candidate(s, r, operator_id, now)
+    elif r.kind == EDGES_KIND:
+        result = _approve_edges(s, r, operator_id, now)
+        r.status, r.approved_by, r.approved_at = "APPROVED", operator_id, now
+        s.flush()
+        return {"id": r.id, "status": r.status, "kind": r.kind, "band": r.band, "result": result}
     elif r.kind == "POLICY":
         current = _policy_of(s, r.tenant_id).collection.model_dump(mode="json")
         if current != r.payload.get("base"):
@@ -278,12 +519,12 @@ def _approve_model(s, r: db.BandSwitchRequest, operator_id: str, now: float) -> 
                                          "earned the new version")
     if not policy.collection.enabled or st is None or st["state"] != ELIGIBLE:
         r.status = "CANCELLED"
-        raise GateError("NOT_ELIGIBLE", f"{label(r.band)} is no longer ELIGIBLE")
+        raise GateError("NOT_ELIGIBLE", f"{label(r.band, policy.collection.edges())} is no longer ELIGIBLE")
     code = store.move_to_model(r.tenant_id, r.band, asked, this_week(now, ZoneInfo(policy.timezone)), now)
     if code:                                            # it changed between the check and the move: refused by the store itself
         r.status = "CANCELLED"
         s.flush()
-        raise GateError(code, f"{label(r.band)} can no longer be moved to {asked}")
+        raise GateError(code, f"{label(r.band, policy.collection.edges())} can no longer be moved to {asked}")
     audit.record(f"operator:{operator_id}", "band_gate.model", f"{r.tenant_id}:{r.band}",
                  {"band": r.band, "request": r.id, "requestedBy": r.requested_by, "approvedBy": operator_id,
                   "modelVersion": asked}, r.tenant_id, s=s)
@@ -300,12 +541,12 @@ def _approve_candidate(s, r: db.BandSwitchRequest, operator_id: str, now: float)
         raise GateError("MODEL_CHANGED", f"this request was for the candidate {asked}, but the candidate now is {version}")
     if bc["state"] != ELIGIBLE:
         r.status = "CANCELLED"
-        raise GateError("NOT_ELIGIBLE", f"the candidate is {bc['state']} in {label(r.band)}, not ELIGIBLE")
+        raise GateError("NOT_ELIGIBLE", f"the candidate is {bc['state']} in {_name(s, r.tenant_id, r.band)}, not ELIGIBLE")
     code = store.approve_candidate(r.tenant_id, r.band, asked, f"{r.requested_by},{operator_id}", now)
     if code:
         r.status = "CANCELLED"
         s.flush()
-        raise GateError(code, f"the candidate {asked} can no longer be trusted in {label(r.band)}")
+        raise GateError(code, f"the candidate {asked} can no longer be trusted in {_name(s, r.tenant_id, r.band)}")
     audit.record(f"operator:{operator_id}", "band_candidate.approved", f"{r.tenant_id}:{r.band}",
                  {"band": r.band, "request": r.id, "version": asked, "requestedBy": r.requested_by, "approvedBy": operator_id},
                  r.tenant_id, s=s)
@@ -367,14 +608,17 @@ def _candidate_view(store, tenant_id: str, band: int) -> Optional[dict]:
 def view(s, tenant_id: str, policy: TenantPolicy) -> list[dict]:
     """Per band, for the admin console: state and figures, with every count under SMALL shown as "<10" and no rate built on one."""
     store = band_store.for_session(s)
+    edges = policy.collection.edges()
     out = []
     for band in BANDS:
         gate = policy.collection.topGate if band == TOP else policy.collection.gate
+        low, high = range_of(band, edges)
         st = store.band(tenant_id, band)
         f = (st["figures"] if st else None) or {}
         genuine, fraud = f.get("genuine", 0), f.get("fraud", 0)
         out.append({
-            "band": band, "label": label(band), "state": st["state"] if st else COLLECTING,
+            "band": band, "label": label(band, edges), "fromMinor": low, "belowMinor": high,
+            "state": st["state"] if st else COLLECTING,
             "streak": st["streak"] if st else 0, "needs": gate.model_dump(), "modelVersion": st["model_version"] if st else None,
             "evaluatedAt": int(st["evaluated_at"]) if st and st["evaluated_at"] else None,
             "genuine": _shown(genuine), "fraud": _shown(fraud), "weeks": f.get("weeks", 0),

@@ -234,6 +234,43 @@ def band_request_policy(body: CollectionChange, tenant: Optional[str] = None,
         return {"id": r.id, "status": r.status, "expiresAt": int(r.expires_at), "needs": "a second, different operator to approve"}
 
 
+class EdgesChange(Strict):
+    edgesMinor: list[int] = Field(min_length=3, max_length=3)
+
+
+@router.get("/band-edges")
+def band_edges(tenant: Optional[str] = None, caller: OperatorCaller = Depends(operator_caller(perm="policy:read"))):
+    """The bank's four bands as they split now, what it may choose (the Rs 2,000 floor, the platform's ceiling for the top band),
+    and any edge change waiting for a second operator."""
+    from amfa.core import band_gate
+    tid = caller.scope_tenant(tenant)
+    with db.session() as s:
+        return _gate_call(lambda: band_gate.edges_status(s, tid))
+
+
+@router.post("/band-edges/preview")
+def band_edges_preview(body: EdgesChange, tenant: Optional[str] = None,
+                       caller: OperatorCaller = Depends(operator_caller(perm="policy:read"))):
+    """What moving the edges would do, per band, before anyone asks for it. Changes nothing."""
+    from amfa.core import band_gate
+    tid = caller.scope_tenant(tenant)
+    with db.session() as s:
+        return _gate_call(lambda: band_gate.preview_edges(s, tid, body.edgesMinor))
+
+
+@router.post("/band-edges/request")
+def band_edges_request(body: EdgesChange, tenant: Optional[str] = None,
+                       caller: OperatorCaller = Depends(operator_caller(perm="policy:write"))):
+    """First of two people: ask for the bank's band edges to change. A second, different operator approves it through
+    /band-gates/requests/{id}/approve, which sorts the stored rows to the new edges and settles the bands."""
+    from amfa.core import band_gate
+    tid = caller.scope_tenant(tenant)
+    with db.session() as s:
+        r = _gate_call(lambda: band_gate.request_edges(s, tid, body.edgesMinor, caller.operator.id))
+        return {"id": r.id, "status": r.status, "expiresAt": int(r.expires_at), "edgesMinor": r.payload["edges"],
+                "needs": "a second, different operator to approve"}
+
+
 @router.get("/band-gates/requests")
 def band_requests(tenant: Optional[str] = None, caller: OperatorCaller = Depends(operator_caller(perm="policy:read"))):
     from amfa.core import band_gate

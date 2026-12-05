@@ -96,7 +96,8 @@ def context_of(row, policy: TenantPolicy, state: Optional[str], switch: bool = T
                          hourUnusual=bool(f.get("is_night"))),
         behavioural=BehaviouralCtx(band=_behaviour(f.get("ueba_risk"))), enrollment=ALL_FACTORS, org=org,
         policy=Policy(actionFloor=floor, smallPaymentCap=policy.smallPaymentCap, lowTouch=policy.lowTouch, phase="READY",
-                      bandSwitch=switch, bandState=state, bandModelVersion=version))
+                      bandSwitch=switch, bandState=state, bandModelVersion=version,
+                      bandEdgesMinor=list(policy.collection.edges())))
 
 
 def not_weaker(a: Plan, b: Plan) -> bool:
@@ -134,7 +135,7 @@ def replay(rows: Iterable, *, tenant_id: Optional[str] = None, policy: Optional[
         while i < len(pays) and pays[i].at < end:
             r = pays[i]
             i += 1
-            band = band_of(int(round(r.exposure * 100)))
+            band = band_of(int(round(r.exposure * 100)), policy.collection.edges())
             state = states[band]
             plan = decide(context_of(r, policy, state, version=decided[band][1]), features=r.features)
             st = rep.bands[band]

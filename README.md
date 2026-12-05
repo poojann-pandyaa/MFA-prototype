@@ -195,13 +195,17 @@ and [docs/cold-start-implementation.md](docs/cold-start-implementation.md). Turn
 ## When the bank gives no data to train on: the band switch
 
 The risk model was trained on simulated customers. A bank that shares no data of its own can turn on `collection`.
-- **What is recorded:** every settled payment becomes one anonymous row by amount band (₹0–2,000, ₹2,000–10,000, ₹10,000–1 lakh,
-  ₹1 lakh and above). The row holds no customer, amount, payee, device, place or time, and the app sends nothing new.
+- **What is recorded:** every settled payment becomes one anonymous row by amount band (by default ₹0–2,000, ₹2,000–10,000,
+  ₹10,000–1 lakh, ₹1 lakh and above). The row holds no customer, amount, payee, device, place or time, and the app sends nothing new.
+- **Each bank's own bands:** always four, but the bank chooses where they split, from ₹2,000 up to a top band starting at most at
+  ₹5 lakh. One operator asks on the console's **Band switch** page and a second approves. The rows already collected move to
+  their new bands, so collecting carries on; a band whose range changed goes back to the rules until it earns the model again.
 - **Until a band earns the model:** its payments get the stricter of the rules and the model.
 - **Each night:** the rules and the model are graded against each other on that band's real outcomes.
 - **Earning the model:** a band that has enough evidence and wins 4 weeks running can be moved to the model by two different
   operators. It falls back to the rules on its own if the model starts losing.
-- **Admin API:** `/admin/api/band-gates`. Command line: `python -m amfa.cli band-gates --tenant <id>`.
+- **Admin console:** the **Band switch** page. **Admin API:** `/admin/api/band-gates`, `/admin/api/band-edges`. Command line:
+  `python -m amfa.cli band-gates --tenant <id>`.
 - **Model updates:** each band trusts one model version.
   - Install new weights as a candidate (`python -m amfa.engine.risk.train --candidate`, or
     `python -m amfa.cli risk-candidate set <version>`). It watches every payment and decides nothing.
@@ -271,10 +275,11 @@ kept for the bank's `collection.retentionDays` (default 365).
 | `AMFA_BANDS_URL` | where the band service listens (`http://bands:8104` in Docker); unset, the band switch runs inside the core |
 | `AMFA_BANDS_TIMEOUT_S` | how long a payment waits for its band's state before taking the stricter plan (default 0.2) |
 | `AMFA_BANDS_DB_URL` | the band service's own database (PostgreSQL in production; `data/bands.db` in development) |
+| `AMFA_BAND_TOP_CEILING_MINOR` | the highest amount, in paise, at which any bank may start its top band (default 5,00,000 rupees, `50000000`) |
 | `AMFA_UEBA_TOUCH_MODE` | `live` (phone typing and shape count toward the decision; default), `shadow` (scored and logged only, never counted) |
 
 Per-bank policy (permitted factors, risk appetite, minimum checks, how many checks the AI may
-add, and the optional features `learning`, `payeeReputation`, `customerBypass`, `familyHelpers` and `collection`) is edited in the admin console. A change that relaxes `collection` (turning it off, asking for less evidence, more rows a day) is refused there: one operator requests it through `/admin/api/band-gates/policy-request` and a second approves it (there is no console screen for this yet). Leaving `OTP` out of the permitted factors removes the
+add, and the optional features `learning`, `payeeReputation`, `customerBypass`, `familyHelpers` and `collection`) is edited in the admin console. A change that relaxes `collection` (turning it off, asking for less evidence, more rows a day) is refused there: one operator requests it through `/admin/api/band-gates/policy-request` and a second approves it on the **Band switch** page. The band edges are never changed by a policy save: they have their own two-person change on that page. Leaving `OTP` out of the permitted factors removes the
 authenticator from the customer flow; face or voice then serves as the dynamic factor.
 
 ## Layout

@@ -126,6 +126,11 @@ Uncommitted or unpushed work. A Jenkins deploy resets the VM to `main`, so these
 - The user was asked whether to commit all of this on one branch off `fix/llama-bmi2` and open a PR to `main`, and had not answered.
 - Project rules (memory): commits and PRs carry only the user's identity. Do not add `Co-Authored-By` lines for the AI, even though a harness reminder suggests them. Reply in English only. Run long tasks in the visible Terminal panel.
 - After merging: re-trigger the Jenkins `main` build and confirm it passes.
+- Branch `bandwidth-switch` (pushed, not yet merged): each bank chooses its own band edges, with a two-person change on the
+  console's new **Band switch** page; the rows already collected move to their new bands. Nothing to configure: every bank stays
+  on the default edges until two operators change them. Optional platform setting `AMFA_BAND_TOP_CEILING_MINOR` (default ₹5 lakh).
+  The band database gains the tables `band_edges`, `band_resort` and `band_resort_link`, created on start-up. Design and tests:
+  `docs/rbi-banded-data-collection.md`, section 9.
 
 ## 9. Phone setup (not done)
 

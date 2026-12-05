@@ -677,7 +677,12 @@ def apply_policy(tenant_id: str, new: TenantPolicy, actor: str, expected_version
             raise ApiError(403, "REGULATORY_PROFILE_LOCKED",
                            "the regulatory profile can only be changed by the platform operator")
         from amfa.core import band_gate
-        relaxed = band_gate.relaxes(TenantPolicy.model_validate(old or {}).collection, new.collection)
+        before = TenantPolicy.model_validate(old or {}).collection
+        if band_gate.edges_changed(before, new.collection):   # nobody alone, not even a platform operator, moves a band edge
+            raise ApiError(409, "BAND_EDGES_TWO_PERSON",
+                           "the band edges can only be changed through the band edge change in the admin console: one operator "
+                           "requests it and a second approves it")
+        relaxed = band_gate.relaxes(before, new.collection)
         if relaxed:   # nobody alone, not even a platform operator or the bank's API key, may relax the band switch
             raise ApiError(409, "TWO_PERSON_CHANGE",
                            f"this change {', '.join(relaxed)}: an operator must request it in the admin console and a second "
