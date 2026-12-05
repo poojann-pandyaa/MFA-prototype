@@ -29,7 +29,7 @@ from amfa.common import crypto
 from amfa.core import db
 from amfa.engine.band_switch import LEVELS, MONEY
 from amfa.engine.policy import TenantPolicy
-from amfa.engine.risk.collection_bands import BANDS, band_of
+from amfa.engine.risk.collection_bands import BANDS, band_of, edges_or_default
 
 log = logging.getLogger("amfa.learning_store")
 DAY = 86_400.0
@@ -39,7 +39,7 @@ OUTCOMES = {"AUTHORIZED": "COMPLETED", "CONSUMED": "COMPLETED", "DENIED": "DECLI
 VERIFIED = ("AUTHORIZED", "CONSUMED")
 MONEY_TYPES = tuple(t.value for t in MONEY)
 # who may label a row, and with what: kept with the band switch's own logic (amfa/bands/engine.py)
-from amfa.bands.engine import LABEL_SOURCES, LABELS, apply_to_row as _apply  # noqa: E402,F401
+from amfa.bands.engine import LABEL_SOURCES, LABELS, STALE_EDGES, apply_to_row as _apply  # noqa: E402,F401
 MODES = {"COLLECTING", "ELIGIBLE", "MODEL"}       # the band's state when the payment was decided
 
 
@@ -94,13 +94,21 @@ def _band_vs_usual(s, txn: db.Transaction, band: int, edges: tuple[int, ...]) ->
     return "LOWER" if diff < 0 else ("SAME", "ONE_HIGHER")[diff] if diff < 2 else "TWO_HIGHER"
 
 
-def _view(s, txn: db.Transaction) -> Optional[dict]:
+def _view(s, txn: db.Transaction, edges: tuple[int, ...]) -> Optional[dict]:
+    """The payment's band view from its decision, with its band at the bank's [edges]. A payment decided before the bank's edges
+    last changed (its view was worked out at other edges, or at the default before a bank could choose) is put in the band it
+    belongs in now, from the 24-hour total it was decided with, exactly as the stored rows were sorted again."""
     d = s.execute(select(db.Decision).where(db.Decision.transaction_id == txn.id)
                   .order_by(db.Decision.id.desc())).scalars().first()
     v = ((d.plan if d else None) or {}).get("bandView")
     ok = (isinstance(v, dict) and v.get("band") in BANDS and v.get("rulesLevel") in LEVELS
           and v.get("modelLevel") in LEVELS)
-    return v if ok else None
+    if not ok:
+        return None
+    if edges_or_default(v.get("edges")) != edges:
+        exposure = (((d.context or {}).get("transaction") or {}).get("exposureMinor"))
+        v = dict(v) | {"band": band_of(exposure, edges), "edges": list(edges)}
+    return v
 
 
 def _version(v) -> Optional[str]:
@@ -142,7 +150,8 @@ def _record(s, txn: db.Transaction, now: float, mode: str):
     policy = _policy(s, txn.tenant_id)
     if policy is None or not policy.collection.enabled:
         return None
-    view = _view(s, txn)
+    edges = policy.collection.edges()
+    view = _view(s, txn, edges)
     if view is None:                                   # decided before the switch was on, or not a payment
         return None
     tz = ZoneInfo(policy.timezone)
@@ -150,7 +159,7 @@ def _record(s, txn: db.Transaction, now: float, mode: str):
         return None
     expires = math.ceil((now + config.get().retention_days * DAY) / DAY) * DAY      # a whole day, never the settle time
     fields = dict(
-        tenant_id=txn.tenant_id, band=view["band"], band_vs_usual=_band_vs_usual(s, txn, view["band"], policy.collection.edges()),
+        tenant_id=txn.tenant_id, band=view["band"], band_vs_usual=_band_vs_usual(s, txn, view["band"], edges),
         payee_kind=view["payeeKind"], device_kind=view["deviceKind"], hard_sign=bool(view["hardSign"]),
         hour_bucket=hour_bucket(_local(txn.created_at, tz).hour), rules_level=view["rulesLevel"], model_level=view["modelLevel"],
         model_version=_version(view.get("modelVersion")), **_candidate(view),
@@ -161,7 +170,12 @@ def _record(s, txn: db.Transaction, now: float, mode: str):
                          .order_by(db.RiskLabel.reported_at, db.RiskLabel.id)).scalars():
         _apply(labelled, lab.label, lab.source)       # a label that arrived before the payment settled
     fields["label"], fields["label_source"] = labelled.label, labelled.label_source
-    row, events = band_store.for_session(s).add_row(fields, now)
+    store = band_store.for_session(s)
+    row, events = store.add_row(fields, now, edges)
+    if any(e.get("kind") == STALE_EDGES for e in events):
+        # the band data is sorted by other edges than the bank's: sort it to the bank's edges, then the row goes in once more
+        band_gate.ensure_sorted(s, txn.tenant_id, policy, now)
+        row, events = store.add_row(fields, now, edges)
     band_gate.apply_events(s, events)
     return row
 

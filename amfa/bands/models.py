@@ -94,6 +94,26 @@ class BandEdges(BandBase):
     changed_at: Mapped[float] = mapped_column(Float, default=now)
 
 
+class BandResort(BandBase):
+    """A re-sort of one bank's rows to new band edges, while it is being sent (amfa/bands/engine.py, resort_*). Open only between
+    the core's first and last call; gone once it is applied or replaced."""
+    __tablename__ = "band_resort"
+    tenant_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    job: Mapped[str] = mapped_column(String(32))
+    old_edges: Mapped[list] = mapped_column(JSON)
+    new_edges: Mapped[list] = mapped_column(JSON)
+    started_at: Mapped[float] = mapped_column(Float, default=now)
+
+
+class BandResortLink(BandBase):
+    """One row's band at the new edges, as the core worked it out from the payment it belongs to, waiting for its re-sort to be
+    applied. Holds only a link the row already has and a band number; deleted with its re-sort."""
+    __tablename__ = "band_resort_link"
+    job: Mapped[str] = mapped_column(String(32), primary_key=True)
+    link: Mapped[str] = mapped_column(String(64), primary_key=True)
+    band: Mapped[int] = mapped_column(Integer)
+
+
 # columns added to these tables after they were first created: (schema version, table, column, SQL type)
 UPGRADES = [
     (6, "learning_row", "model_version", "VARCHAR(64)"),

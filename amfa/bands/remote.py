@@ -8,8 +8,9 @@ Failing safe, call by call:
                    two days old.
   add_row, label   unreachable: kept in the core's outbox (band_outbox) and sent again by the sweeper; dropped once the link they
                    carry would have expired, so the outbox never keeps anything longer than the row itself would.
-  everything else  (reading a band for an approval, moving, falling back, promoting, purging) raises BandsUnavailable: the
-                   operator's action fails and nothing is half-applied; promotion never reaches the pointer switch.
+  everything else  (reading a band for an approval, moving, falling back, promoting, purging, sorting rows again after an edge
+                   change) raises BandsUnavailable: the operator's action fails and nothing is half-applied; promotion never
+                   reaches the pointer switch, and an edge change is not saved.
 """
 from __future__ import annotations
 
@@ -26,12 +27,14 @@ from sqlalchemy import select
 from amfa import config
 from amfa.bands.engine import COLLECTING, ELIGIBLE, MODEL
 from amfa.common import signing
+from amfa.engine.risk.collection_bands import edges_or_default
 
 log = logging.getLogger("amfa.bands")
 _client: Optional[httpx.Client] = None
 _mounted: Optional[Any] = None
 OUTBOX_BATCH = 200
 OUTBOX_BACKOFF_S = (30, 120, 600, 1800, 3600)
+RESORT_CHUNK = 5_000               # (link, band) pairs per request, well inside the service's 1 MB body limit
 
 
 class BandsUnavailable(Exception):
@@ -140,12 +143,34 @@ class RemoteStore:
         return call("/v1/promote", {"plan": plan, "candidate": candidate, "timezones": timezones, "operator": operator,
                                     "now": now}, timeout=120).get("events") or []
 
+    # a bank's edges, and sorting its rows again after they change: staged in pieces, applied in one transaction by the service
+    def edges(self, tenant_id: str) -> tuple[int, ...]:
+        return edges_or_default(call("/v1/edges", {"tenantId": tenant_id}).get("edges"))
+
+    def resort_begin(self, tenant_id, job, old_edges, new_edges, now) -> Optional[str]:
+        return call("/v1/resort/begin", {"tenantId": tenant_id, "job": job, "oldEdges": list(old_edges),
+                                         "newEdges": list(new_edges), "now": now}).get("error")
+
+    def resort_stage(self, tenant_id, job, pairs) -> Optional[str]:
+        pairs = list(pairs)
+        for i in range(0, len(pairs), RESORT_CHUNK):
+            err = call("/v1/resort/stage", {"tenantId": tenant_id, "job": job,
+                                            "pairs": [[link, band] for link, band in pairs[i:i + RESORT_CHUNK]]}).get("error")
+            if err:
+                return err
+        return None
+
+    def resort_apply(self, tenant_id, job, now):
+        out = call("/v1/resort/apply", {"tenantId": tenant_id, "job": job, "now": now}, timeout=300)
+        return out.get("result") or {"error": "NO_RESULT"}, out.get("events") or []
+
     # rows and labels: never lost to an outage, held in the outbox until the service takes them
-    def add_row(self, fields: dict, now: float):
+    def add_row(self, fields: dict, now: float, edges=None):
+        body = {"fields": fields, "now": now, "edges": list(edges_or_default(edges))}
         try:
-            out = call("/v1/rows", {"fields": fields, "now": now})
+            out = call("/v1/rows", body)
         except BandsUnavailable:
-            self._hold("ROW", {"fields": fields, "now": now}, fields.get("link_expires_at") or now)
+            self._hold("ROW", body, fields.get("link_expires_at") or now)
             return None, []
         return (SimpleNamespace(**fields, id=out.get("id")) if out.get("stored") else None), out.get("events") or []
 

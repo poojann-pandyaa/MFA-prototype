@@ -25,9 +25,9 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, or_, select
 
-from amfa.bands.models import BandCandidate, BandEdges, BandGateState, LearningRow
+from amfa.bands.models import BandCandidate, BandEdges, BandGateState, BandResort, BandResortLink, LearningRow
 from amfa.engine.policy import BandGate
-from amfa.engine.risk.collection_bands import BANDS, TOP, edges_or_default, rupees
+from amfa.engine.risk.collection_bands import BANDS, TOP, edges_or_default, range_of, rupees
 from amfa.engine.risk.collection_bands import label as band_label
 
 COLLECTING, ELIGIBLE, MODEL, APPROVED = "COLLECTING", "ELIGIBLE", "MODEL", "APPROVED"
@@ -47,6 +47,9 @@ LABELS = {"FRAUD", "GENUINE"}
 ROW_FIELDS = {"tenant_id", "band", "band_vs_usual", "payee_kind", "device_kind", "hour_bucket", "hard_sign", "rules_level",
               "model_level", "model_version", "candidate_level", "candidate_version", "mode", "outcome", "label", "label_source",
               "week_start", "link", "link_expires_at"}
+
+
+STALE_EDGES = "stale_edges"     # an event kind: a row was refused because it was sorted by other edges than the band data's
 
 
 class Events(list):
@@ -69,6 +72,10 @@ def edges_of(bs, tenant_id: str) -> tuple[int, ...]:
     """The edges this bank's band data is sorted by: as last set by the core, else the default."""
     row = bs.get(BandEdges, tenant_id)
     return edges_or_default(row.edges if row is not None else None)
+
+
+def has_edges(bs, tenant_id: str) -> bool:
+    return bs.get(BandEdges, tenant_id) is not None
 
 
 def set_edges(bs, tenant_id: str, edges, now: float) -> None:
@@ -216,7 +223,13 @@ def evaluate(bs, tenant_id: str, collection, timezone: str, version: Optional[st
         return {}
     tz = ZoneInfo(timezone)
     cand = candidate if candidate != version else None
-    set_edges(bs, tenant_id, getattr(collection, "edgesMinor", None), now)
+    edges = edges_or_default(getattr(collection, "edgesMinor", None))
+    if not has_edges(bs, tenant_id):
+        set_edges(bs, tenant_id, edges, now)
+    elif edges_of(bs, tenant_id) != edges:
+        # the rows are sorted by other edges than the bank's: grading them against these bands would mix evidence. Nothing is
+        # graded and nothing moves until the core sorts them again (amfa/core/band_gate.evaluate does that first).
+        return {}
     out = {}
     for band in BANDS:
         gate = collection.topGate if band == TOP else collection.gate
@@ -525,12 +538,18 @@ def apply_to_row(row: LearningRow, label_: str, source: str) -> bool:
     return True
 
 
-def add_row(bs, fields: dict, now: float, ev: Events) -> Optional[LearningRow]:
+def add_row(bs, fields: dict, now: float, ev: Events, edges=None) -> Optional[LearningRow]:
     """Store one anonymous row (fields as the core built them). Refuses a field outside ROW_FIELDS, and writes at most one row per
-    link, whoever sends it twice. A row that arrives labelled FRAUD is checked like any fresh fraud label."""
+    link, whoever sends it twice. A row that arrives labelled FRAUD is checked like any fresh fraud label.
+
+    [edges] are the edges the core put the row's band at (None: the default, as for a row built before a bank could choose). A row
+    sorted by other edges than this bank's band data now is not stored: its band number would mean another range."""
     extra = set(fields) - ROW_FIELDS
     if extra:
         raise ValueError(f"not a band row field: {sorted(extra)}")
+    if edges_or_default(edges) != edges_of(bs, fields.get("tenant_id")):
+        ev.append({"kind": STALE_EDGES})          # the core sorts the bank's rows to its edges and builds the row again
+        return None
     link = fields.get("link")
     if link and bs.execute(select(LearningRow.id).where(LearningRow.link == link)).first() is not None:
         return None
@@ -540,6 +559,91 @@ def add_row(bs, fields: dict, now: float, ev: Events) -> Optional[LearningRow]:
     if row.label == "FRAUD":
         after_fraud_label(bs, row, now, ev)
     return row
+
+
+# ---- sorting the rows again after an edge change ------------------------------------------------------------------------------
+#
+# The core works out, from the payments it still holds, which band each row belongs in at the new edges (amfa/core/band_gate.resort)
+# and sends that as (link, band) pairs; the amounts never leave the core. The pairs are staged, then applied in one transaction:
+#   - a row whose link was sent takes the band it was sent;
+#   - any other row (its link expired, or its payment is gone) keeps its band only if the whole range it was recorded in lies in one
+#     band at the new edges, and takes that band; otherwise it is deleted: it cannot be known which band it belongs to, and a row in
+#     the wrong band would be wrong evidence.
+
+def resort_begin(bs, tenant_id: str, job: str, old_edges, new_edges, now: float) -> Optional[str]:
+    """Open a re-sort for this bank, replacing any unfinished one. Refused (an error code) if the band data is not sorted by
+    [old_edges]: the core then has to start from the edges the data really is in."""
+    if edges_or_default(old_edges) != edges_of(bs, tenant_id):
+        return "EDGES_CHANGED"
+    _resort_clear(bs, tenant_id)
+    bs.add(BandResort(tenant_id=tenant_id, job=job, old_edges=list(edges_or_default(old_edges)),
+                      new_edges=list(edges_or_default(new_edges)), started_at=now))
+    bs.flush()
+    return None
+
+
+def resort_stage(bs, tenant_id: str, job: str, pairs: Iterable) -> Optional[str]:
+    """Stage (link, band) pairs for an open re-sort. A pair sent twice keeps the last band."""
+    rs = bs.get(BandResort, tenant_id)
+    if rs is None or rs.job != job:
+        return "NO_RESORT"
+    for link, band in pairs:
+        if band not in BANDS:
+            raise ValueError(f"not a band: {band!r}")
+        bs.merge(BandResortLink(job=job, link=link, band=band))
+    bs.flush()
+    return None
+
+
+def resort_apply(bs, tenant_id: str, job: str, now: float, ev: Events) -> dict:
+    """Apply an open re-sort in one go (see above) and record the bank's new edges. Returns the counts, or {"error": code}."""
+    rs = bs.get(BandResort, tenant_id)
+    if rs is None or rs.job != job:
+        return {"error": "NO_RESORT"}
+    old, new = edges_or_default(rs.old_edges), edges_or_default(rs.new_edges)
+    if old != edges_of(bs, tenant_id):
+        _resort_clear(bs, tenant_id)
+        return {"error": "EDGES_CHANGED"}
+    staged = dict(bs.execute(select(BandResortLink.link, BandResortLink.band).where(BandResortLink.job == job)).all())
+    contained = {b: _contained(b, old, new) for b in BANDS}
+    out = {"moved": 0, "kept": 0, "fitted": 0, "dropped": 0}
+    for row in bs.execute(select(LearningRow).where(LearningRow.tenant_id == tenant_id)).scalars().all():
+        target = staged.get(row.link) if row.link else None
+        if target is None:
+            target = contained[row.band] if row.band in contained else None
+            if target is None:
+                bs.delete(row)
+                out["dropped"] += 1
+                continue
+            out["fitted"] += 1
+        if target != row.band:
+            row.band = target
+            out["moved"] += 1
+        else:
+            out["kept"] += 1
+    set_edges(bs, tenant_id, new, now)
+    _resort_clear(bs, tenant_id)
+    ev.audit(ACTOR, "band_edges.resorted", tenant_id, {"from": list(old), "to": list(new), **out}, tenant_id)
+    bs.flush()
+    return out
+
+
+def _contained(band: int, old: tuple, new: tuple) -> Optional[int]:
+    """The band at [new] edges that holds the whole of [band]'s range at [old] edges, or None if that range is split."""
+    lo, hi = range_of(band, old)
+    for b in BANDS:
+        nlo, nhi = range_of(b, new)
+        if nlo <= lo and (nhi is None or (hi is not None and hi <= nhi)):
+            return b
+    return None
+
+
+def _resort_clear(bs, tenant_id: str) -> None:
+    rs = bs.get(BandResort, tenant_id)
+    if rs is not None:
+        bs.execute(delete(BandResortLink).where(BandResortLink.job == rs.job))
+        bs.delete(rs)
+    bs.flush()
 
 
 def apply_label(bs, link: str, label_: str, source: str, now: float, ev: Events) -> bool:

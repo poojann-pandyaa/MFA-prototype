@@ -26,7 +26,7 @@ from amfa.bands.engine import (ACTOR, APPROVED, CAUGHT, COLLECTING, DUE_AFTER_S,
 from amfa.core import audit, db
 from amfa.engine.policy import TenantPolicy
 from amfa.engine.risk import scorer
-from amfa.engine.risk.collection_bands import BANDS, TOP, label, range_of
+from amfa.engine.risk.collection_bands import BANDS, TOP, band_of, edges_or_default, label, range_of
 
 PROMOTER = "system:promotion"
 REQUEST_TTL_S = 72 * 3600
@@ -67,6 +67,84 @@ def apply_events(s, events: list[dict]) -> None:
     s.flush()
 
 
+# ---- sorting the rows again after an edge change -------------------------------------------------------------------------------
+
+def bands_at(s, tenant_id: str, edges) -> dict[str, int]:
+    """Every payment of this bank the core still holds a decision for, as {its row's link: its band at [edges]}. The band comes from
+    the 24-hour total the payment was decided with (stored on its decision), exactly as the band was worked out then; an unknown
+    total is the top band, as it was then. Only the link and the band leave this function, never an amount."""
+    from amfa.core.learning_store import link_of
+    e = edges_or_default(edges)
+    latest: dict[str, tuple[int, object]] = {}
+    q = (select(db.Decision.id, db.Decision.transaction_id, db.Decision.context, db.Decision.plan)
+         .where(db.Decision.tenant_id == tenant_id).execution_options(yield_per=1000))
+    for did, txn_id, ctx, plan in s.execute(q):
+        if not isinstance((plan or {}).get("bandView"), dict):          # not a payment the band switch saw: it has no row
+            continue
+        if txn_id not in latest or did > latest[txn_id][0]:
+            exposure = ((ctx or {}).get("transaction") or {}).get("exposureMinor")
+            latest[txn_id] = (did, exposure)
+    return {link_of(txn_id): band_of(exposure, e) for txn_id, (_, exposure) in latest.items()}
+
+
+def resort(s, tenant_id: str, old_edges, new_edges, actor: str = ACTOR, now: Optional[float] = None) -> dict:
+    """Sort this bank's stored rows from [old_edges] to [new_edges] (amfa/bands/engine.py, resort_*), so collecting continues
+    where it was instead of starting again. Rows still waiting in the outbox are sorted the same way. Raises GateError if the band
+    data is not sorted by [old_edges] or the re-sort cannot be applied; BandsUnavailable if the band service cannot be reached.
+    Nothing about a band's state changes here."""
+    now = now or time.time()
+    old, new = edges_or_default(old_edges), edges_or_default(new_edges)
+    store = band_store.for_session(s)
+    pairs = bands_at(s, tenant_id, new)
+    job = uuid.uuid4().hex
+    err = store.resort_begin(tenant_id, job, old, new, now)
+    if err:
+        raise GateError(err, "the band data is not sorted by the edges this change starts from: ask again")
+    err = store.resort_stage(tenant_id, job, sorted(pairs.items()))
+    if err:
+        raise GateError(err, "the re-sort was replaced by another one: ask again")
+    result, events = store.resort_apply(tenant_id, job, now)
+    if not isinstance(result, dict) or result.get("error"):
+        raise GateError((result or {}).get("error") or "RESORT_FAILED", "the rows could not be sorted to the new edges: ask again")
+    result = dict(result) | {"outbox": _resort_outbox(s, tenant_id, old, new, pairs)}
+    apply_events(s, events)
+    audit.record(actor, "band_edges.resort", tenant_id, {"from": list(old), "to": list(new), **result}, tenant_id, s=s)
+    return result
+
+
+def _resort_outbox(s, tenant_id: str, old: tuple, new: tuple, pairs: dict[str, int]) -> dict:
+    """Rows waiting in the outbox for the band service get the same treatment as stored ones: the band their payment belongs in at
+    the new edges, else the band their whole old range fits in, else they are dropped."""
+    from amfa.bands.engine import _contained
+    out = {"moved": 0, "dropped": 0}
+    for it in s.execute(select(db.BandOutbox).where(db.BandOutbox.kind == "ROW")).scalars().all():
+        payload = dict(it.payload or {})
+        fields = dict(payload.get("fields") or {})
+        if fields.get("tenant_id") != tenant_id or edges_or_default(payload.get("edges")) != old:
+            continue
+        band = pairs.get(fields.get("link"))
+        if band is None:
+            band = _contained(fields.get("band"), old, new) if fields.get("band") in BANDS else None
+        if band is None:
+            s.delete(it)
+            out["dropped"] += 1
+            continue
+        it.payload = payload | {"fields": fields | {"band": band}, "edges": list(new)}
+        out["moved"] += 1
+    s.flush()
+    return out
+
+
+def ensure_sorted(s, tenant_id: str, policy: TenantPolicy, now: Optional[float] = None) -> Optional[dict]:
+    """If the band data is sorted by other edges than the bank's (an edge change saved in the core whose re-sort never reached the
+    band service, or band data from before a bank's edges were set), sort it to the bank's edges now. None when it already was."""
+    want = policy.collection.edges()
+    have = band_store.for_session(s).edges(tenant_id)
+    if have == want:
+        return None
+    return resort(s, tenant_id, have, want, now=now)
+
+
 # ---- grading ---------------------------------------------------------------------------------------------------------------
 
 def evaluate(s, tenant_id: str, policy: TenantPolicy, now: Optional[float] = None) -> dict:
@@ -76,6 +154,7 @@ def evaluate(s, tenant_id: str, policy: TenantPolicy, now: Optional[float] = Non
     version = active_version()
     if version is None:
         return {}
+    ensure_sorted(s, tenant_id, policy, now)
     out, events = band_store.for_session(s).evaluate(tenant_id, policy.collection, policy.timezone, version,
                                                      scorer.candidate_version(), now)
     apply_events(s, events)

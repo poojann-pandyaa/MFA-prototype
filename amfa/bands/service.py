@@ -69,8 +69,33 @@ class Row(Strict):
     link_expires_at: float
 
 
+EDGES = Field(min_length=3, max_length=3)
+LINK = r"^[0-9a-f]{64}$"
+
+
 class AddRow(Strict):
     fields: Row
+    now: float
+    edges: Optional[list[int]] = Field(default=None, min_length=3, max_length=3)    # None: a row built before banks chose edges
+
+
+class ResortBegin(Strict):
+    tenantId: str = ID
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
+    oldEdges: list[int] = EDGES
+    newEdges: list[int] = EDGES
+    now: float
+
+
+class ResortStage(Strict):
+    tenantId: str = ID
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
+    pairs: list[tuple[str, int]] = Field(max_length=10_000)
+
+
+class ResortApply(Strict):
+    tenantId: str = ID
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
     now: float
 
 
@@ -269,11 +294,39 @@ def promote(b: Promote):
         return {"events": list(ev)}
 
 
+@app.post("/v1/edges", dependencies=AUTH)
+def edges(b: Tenant):
+    with bdb.session() as bs:
+        return {"edges": list(engine.edges_of(bs, b.tenantId))}
+
+
+@app.post("/v1/resort/begin", dependencies=AUTH)
+def resort_begin(b: ResortBegin):
+    with bdb.session() as bs:
+        return {"error": engine.resort_begin(bs, b.tenantId, b.job, b.oldEdges, b.newEdges, b.now)}
+
+
+@app.post("/v1/resort/stage", dependencies=AUTH)
+def resort_stage(b: ResortStage):
+    import re
+    if any(not re.match(LINK, link) or band not in engine.BANDS for link, band in b.pairs):
+        raise ApiError(422, "BAD_PAIR", "every pair is a 64-character link and a band from 0 to 3")
+    with bdb.session() as bs:
+        return {"error": engine.resort_stage(bs, b.tenantId, b.job, b.pairs)}
+
+
+@app.post("/v1/resort/apply", dependencies=AUTH)
+def resort_apply(b: ResortApply):
+    ev = Events()
+    with bdb.session() as bs:
+        return {"result": engine.resort_apply(bs, b.tenantId, b.job, b.now, ev), "events": list(ev)}
+
+
 @app.post("/v1/rows", dependencies=AUTH)
 def add_row(b: AddRow):
     ev = Events()
     with bdb.session() as bs:
-        row = engine.add_row(bs, b.fields.model_dump(), b.now, ev)
+        row = engine.add_row(bs, b.fields.model_dump(), b.now, ev, b.edges)
         return {"stored": row is not None, "id": row.id if row is not None else None, "events": list(ev)}
 
 

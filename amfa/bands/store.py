@@ -62,10 +62,24 @@ class LocalStore:
         engine.promote(self.bs, plan, candidate, timezones, operator, now, ev)
         return ev
 
-    # rows and labels
-    def add_row(self, fields: dict, now: float):
+    # a bank's edges, and sorting its rows again after they change
+    def edges(self, tenant_id: str) -> tuple[int, ...]:
+        return engine.edges_of(self.bs, tenant_id)
+
+    def resort_begin(self, tenant_id, job, old_edges, new_edges, now) -> Optional[str]:
+        return engine.resort_begin(self.bs, tenant_id, job, old_edges, new_edges, now)
+
+    def resort_stage(self, tenant_id, job, pairs) -> Optional[str]:
+        return engine.resort_stage(self.bs, tenant_id, job, pairs)
+
+    def resort_apply(self, tenant_id, job, now):
         ev = Events()
-        return engine.add_row(self.bs, fields, now, ev), ev
+        return engine.resort_apply(self.bs, tenant_id, job, now, ev), ev
+
+    # rows and labels
+    def add_row(self, fields: dict, now: float, edges=None):
+        ev = Events()
+        return engine.add_row(self.bs, fields, now, ev, edges), ev
 
     def apply_label(self, link: str, label: str, source: str, now: float):
         ev = Events()

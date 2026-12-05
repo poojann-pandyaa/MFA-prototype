@@ -311,7 +311,7 @@ def _code(r):
 
 def test_an_unsigned_request_is_refused_on_every_endpoint_before_its_body_is_read(svc):
     paths = [r.path for r in service.app.routes if getattr(r, "path", "").startswith("/v1/")]
-    assert len(paths) == 14
+    assert len(paths) == 18           # 14, and the 4 for a bank's edges and sorting its rows again
     for p in paths:
         r = svc.post(p, content=b'{"anything": "at all", "customer_id": "c1"}', headers={"content-type": "application/json"})
         assert r.status_code == 401 and _code(r) == "SIGNATURE_MISSING", p
@@ -650,7 +650,9 @@ def test_the_outbox_holds_only_the_rows_categories_never_the_payment(svc, bank, 
     remote.mount(R.Down())
     add_row(fields(tid))
     held = outbox()[0].payload
-    assert set(held) == {"fields", "now"} and set(held["fields"]) == engine.ROW_FIELDS
+    # "edges": the bank's band edges the row's band was worked out at (three amounts the bank chose), never the payment's own
+    assert set(held) == {"fields", "now", "edges"} and set(held["fields"]) == engine.ROW_FIELDS
+    assert held["edges"] == [2_000_00, 10_000_00, 1_00_000_00]
 
 
 # ---- moving existing band data out of the core ------------------------------------------------------------------------------------
