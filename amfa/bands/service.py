@@ -90,13 +90,17 @@ class ResortBegin(Strict):
 class ResortStage(Strict):
     tenantId: str = ID
     job: str = Field(pattern=r"^[0-9a-f]{32}$")
-    pairs: list[tuple[str, int]] = Field(max_length=10_000)
+    pairs: list[list] = Field(max_length=10_000)          # [link, band] or [link, band, [[day, label, source], ...]]
 
 
 class ResortApply(Strict):
     tenantId: str = ID
     job: str = Field(pattern=r"^[0-9a-f]{32}$")
     now: float
+    collection: Optional[dict] = None          # the bank's gates, for replaying the weekly gradings of a band whose range changed
+    timezone: str = Field(default="UTC", max_length=64)
+    version: Optional[str] = VERSION
+    candidate: Optional[str] = VERSION
 
 
 class Label(Strict):
@@ -309,8 +313,12 @@ def resort_begin(b: ResortBegin):
 @app.post("/v1/resort/stage", dependencies=AUTH)
 def resort_stage(b: ResortStage):
     import re
-    if any(not re.match(LINK, link) or band not in engine.BANDS for link, band in b.pairs):
-        raise ApiError(422, "BAD_PAIR", "every pair is a 64-character link and a band from 0 to 3")
+    def ok(p):
+        return (len(p) in (2, 3) and isinstance(p[0], str) and re.match(LINK, p[0]) is not None
+                and not isinstance(p[1], bool) and p[1] in engine.BANDS and (len(p) == 2 or engine.history_ok(p[2])))
+    if not all(ok(p) for p in b.pairs):
+        raise ApiError(422, "BAD_PAIR",
+                       "every entry is a 64-character link, a band from 0 to 3 and, optionally, its labels' history")
     with bdb.session() as bs:
         return {"error": engine.resort_stage(bs, b.tenantId, b.job, b.pairs)}
 
@@ -319,7 +327,9 @@ def resort_stage(b: ResortStage):
 def resort_apply(b: ResortApply):
     ev = Events()
     with bdb.session() as bs:
-        return {"result": engine.resort_apply(bs, b.tenantId, b.job, b.now, ev), "events": list(ev)}
+        collection = CollectionPolicy.model_validate(b.collection) if b.collection is not None else None
+        return {"result": engine.resort_apply(bs, b.tenantId, b.job, b.now, ev, collection, b.timezone, b.version, b.candidate),
+                "events": list(ev)}
 
 
 @app.post("/v1/rows", dependencies=AUTH)

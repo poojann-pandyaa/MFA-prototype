@@ -87,12 +87,31 @@ def bands_at(s, tenant_id: str, edges) -> dict[str, int]:
     return {link_of(txn_id): band_of(exposure, e) for txn_id, (_, exposure) in latest.items()}
 
 
-def resort(s, tenant_id: str, old_edges, new_edges, actor: str = ACTOR, now: Optional[float] = None) -> dict:
+def label_histories(s, tenant_id: str) -> dict[str, list[list]]:
+    """When each of this bank's payments' labels arrived, as {its row's link: [[day, label, source], ...]} in the order they came,
+    the day a whole number of days (UTC). Only labels a row may carry. Lets a replayed weekly grading count a label only if it had
+    arrived by then (amfa/bands/engine.grade_as_of)."""
+    from amfa.bands.engine import LABEL_SOURCES, LABELS
+    from amfa.core.learning_store import link_of
+    out: dict[str, list[list]] = {}
+    q = (select(db.RiskLabel.transaction_id, db.RiskLabel.label, db.RiskLabel.source, db.RiskLabel.reported_at)
+         .where(db.RiskLabel.tenant_id == tenant_id).order_by(db.RiskLabel.reported_at, db.RiskLabel.id))
+    for txn_id, lab, src, at in s.execute(q):
+        if lab in LABELS and src in LABEL_SOURCES and at is not None:
+            out.setdefault(txn_id, []).append([int(at // 86_400), lab, src])
+    return {link_of(t): h[-20:] for t, h in out.items()}
+
+
+def resort(s, tenant_id: str, old_edges, new_edges, actor: str = ACTOR, now: Optional[float] = None,
+           policy: Optional[TenantPolicy] = None) -> dict:
     """Sort this bank's stored rows from [old_edges] to [new_edges] (amfa/bands/engine.py, resort_*), so collecting continues
-    where it was instead of starting again. Rows still waiting in the outbox are sorted the same way. Raises GateError if the band
-    data is not sorted by [old_edges] or the re-sort cannot be applied; BandsUnavailable if the band service cannot be reached.
-    Nothing about a band's state changes here."""
+    where it was instead of starting again, and settle the bands in the same transaction: a band whose range is unchanged keeps its
+    state and approvals; one whose range changed goes back to the rules, then its weekly gradings are replayed on the rows as they
+    are now (amfa/bands/engine.edges_changed). Rows still waiting in the outbox are sorted the same way. Raises GateError if the
+    band data is not sorted by [old_edges] or the re-sort cannot be applied; BandsUnavailable if the band service cannot be
+    reached. [policy] gives the gates and time zone (the bank's stored policy if not given)."""
     now = now or time.time()
+    policy = policy or _policy_of(s, tenant_id)
     old, new = edges_or_default(old_edges), edges_or_default(new_edges)
     store = band_store.for_session(s)
     pairs = bands_at(s, tenant_id, new)
@@ -100,10 +119,12 @@ def resort(s, tenant_id: str, old_edges, new_edges, actor: str = ACTOR, now: Opt
     err = store.resort_begin(tenant_id, job, old, new, now)
     if err:
         raise GateError(err, "the band data is not sorted by the edges this change starts from: ask again")
-    err = store.resort_stage(tenant_id, job, sorted(pairs.items()))
+    histories = label_histories(s, tenant_id)
+    err = store.resort_stage(tenant_id, job, [(link, band, histories.get(link, [])) for link, band in sorted(pairs.items())])
     if err:
         raise GateError(err, "the re-sort was replaced by another one: ask again")
-    result, events = store.resort_apply(tenant_id, job, now)
+    result, events = store.resort_apply(tenant_id, job, now, policy.collection, policy.timezone, active_version(),
+                                        scorer.candidate_version())
     if not isinstance(result, dict) or result.get("error"):
         raise GateError((result or {}).get("error") or "RESORT_FAILED", "the rows could not be sorted to the new edges: ask again")
     result = dict(result) | {"outbox": _resort_outbox(s, tenant_id, old, new, pairs)}
@@ -142,7 +163,7 @@ def ensure_sorted(s, tenant_id: str, policy: TenantPolicy, now: Optional[float] 
     have = band_store.for_session(s).edges(tenant_id)
     if have == want:
         return None
-    return resort(s, tenant_id, have, want, now=now)
+    return resort(s, tenant_id, have, want, now=now, policy=policy)
 
 
 # ---- grading ---------------------------------------------------------------------------------------------------------------

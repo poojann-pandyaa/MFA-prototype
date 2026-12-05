@@ -155,13 +155,16 @@ class RemoteStore:
         pairs = list(pairs)
         for i in range(0, len(pairs), RESORT_CHUNK):
             err = call("/v1/resort/stage", {"tenantId": tenant_id, "job": job,
-                                            "pairs": [[link, band] for link, band in pairs[i:i + RESORT_CHUNK]]}).get("error")
+                                            "pairs": [list(p) for p in pairs[i:i + RESORT_CHUNK]]}).get("error")
             if err:
                 return err
         return None
 
-    def resort_apply(self, tenant_id, job, now):
-        out = call("/v1/resort/apply", {"tenantId": tenant_id, "job": job, "now": now}, timeout=300)
+    def resort_apply(self, tenant_id, job, now, collection=None, timezone="UTC", version=None, candidate=None):
+        out = call("/v1/resort/apply", {"tenantId": tenant_id, "job": job, "now": now, "timezone": timezone, "version": version,
+                                        "candidate": candidate,
+                                        "collection": collection.model_dump(mode="json") if collection is not None else None},
+                   timeout=300)
         return out.get("result") or {"error": "NO_RESULT"}, out.get("events") or []
 
     # rows and labels: never lost to an outage, held in the outbox until the service takes them

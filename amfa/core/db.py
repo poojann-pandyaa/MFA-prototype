@@ -542,6 +542,7 @@ UPGRADES = [
     (6, "band_gate", "model_version", "VARCHAR(64)"),
     (6, "learning_row", "candidate_level", "VARCHAR(2)"),
     (6, "learning_row", "candidate_version", "VARCHAR(64)"),
+    (7, "band_resort_link", "history", "JSON"),
 ]
 
 

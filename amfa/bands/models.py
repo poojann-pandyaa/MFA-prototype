@@ -112,6 +112,9 @@ class BandResortLink(BandBase):
     job: Mapped[str] = mapped_column(String(32), primary_key=True)
     link: Mapped[str] = mapped_column(String(64), primary_key=True)
     band: Mapped[int] = mapped_column(Integer)
+    # when the row's labels arrived: [[day, label, source], ...] in the order they came, the day a whole number of days since 1970
+    # (UTC). Only so a replayed weekly grading counts a label only if it had arrived by then; gone with the re-sort.
+    history: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
 
 # columns added to these tables after they were first created: (schema version, table, column, SQL type)
@@ -120,4 +123,5 @@ UPGRADES = [
     (6, "band_gate", "model_version", "VARCHAR(64)"),
     (6, "learning_row", "candidate_level", "VARCHAR(2)"),
     (6, "learning_row", "candidate_version", "VARCHAR(64)"),
+    (7, "band_resort_link", "history", "JSON"),
 ]

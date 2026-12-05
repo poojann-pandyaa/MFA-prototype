@@ -20,6 +20,7 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from typing import Iterable, Optional
 from zoneinfo import ZoneInfo
 
@@ -237,11 +238,7 @@ def evaluate(bs, tenant_id: str, collection, timezone: str, version: Optional[st
         if st.state in (ELIGIBLE, MODEL) and st.model_version != version:
             model_changed(bs, st, version, now, ev)
         first, last = window(now, tz, max(MIN_WINDOW_WEEKS, gate.minWeeks))
-        rows = bs.execute(select(LearningRow).where(
-            LearningRow.tenant_id == tenant_id, LearningRow.band == band,
-            or_(LearningRow.model_version == version, LearningRow.candidate_version == version),
-            LearningRow.week_start >= first, LearningRow.week_start <= last)).scalars().all()
-        g = grade(rows, version)
+        g = grade(_band_rows(bs, tenant_id, band, version, first, last), version)
         ok, why = passes(g, gate, band == TOP)
         week = this_week(now, tz)
         if ok:
@@ -307,10 +304,7 @@ def _grade_candidate(bs, tenant_id: str, band: int, gate: BandGate, version: Opt
         return
     bc = _candidate(bs, tenant_id, band, version, now, ev)
     first, last = window(now, tz, max(MIN_WINDOW_WEEKS, gate.minWeeks))
-    rows = bs.execute(select(LearningRow).where(
-        LearningRow.tenant_id == tenant_id, LearningRow.band == band, LearningRow.candidate_version == version,
-        LearningRow.week_start >= first, LearningRow.week_start <= last)).scalars().all()
-    g = grade(rows, version)
+    g = grade(_band_rows(bs, tenant_id, band, version, first, last, candidate=True), version)
     ok, why = passes(g, gate, band == TOP)
     week = this_week(now, tz)
     if ok:
@@ -583,20 +577,40 @@ def resort_begin(bs, tenant_id: str, job: str, old_edges, new_edges, now: float)
 
 
 def resort_stage(bs, tenant_id: str, job: str, pairs: Iterable) -> Optional[str]:
-    """Stage (link, band) pairs for an open re-sort. A pair sent twice keeps the last band."""
+    """Stage (link, band) or (link, band, history) for an open re-sort: the row's band at the new edges, and when its labels
+    arrived (see history_ok). A pair sent twice keeps the last one."""
     rs = bs.get(BandResort, tenant_id)
     if rs is None or rs.job != job:
         return "NO_RESORT"
-    for link, band in pairs:
+    for pair in pairs:
+        link, band, history = (*pair, None) if len(pair) == 2 else pair
         if band not in BANDS:
             raise ValueError(f"not a band: {band!r}")
-        bs.merge(BandResortLink(job=job, link=link, band=band))
+        if history is not None and not history_ok(history):
+            raise ValueError("not a label history")
+        bs.merge(BandResortLink(job=job, link=link, band=band, history=[list(h) for h in history] if history else None))
     bs.flush()
     return None
 
 
-def resort_apply(bs, tenant_id: str, job: str, now: float, ev: Events) -> dict:
-    """Apply an open re-sort in one go (see above) and record the bank's new edges. Returns the counts, or {"error": code}."""
+def history_ok(history) -> bool:
+    """[[day, label, source], ...]: at most 20, each day a whole number, each label and source one a row may carry."""
+    if not isinstance(history, (list, tuple)) or len(history) > 20:
+        return False
+    for h in history:
+        if not isinstance(h, (list, tuple)) or len(h) != 3:
+            return False
+        day, label_, source = h
+        if isinstance(day, bool) or not isinstance(day, int) or day < 0 or label_ not in LABELS or source not in LABEL_SOURCES:
+            return False
+    return True
+
+
+def resort_apply(bs, tenant_id: str, job: str, now: float, ev: Events, collection=None, timezone: str = "UTC",
+                 version: Optional[str] = None, candidate: Optional[str] = None) -> dict:
+    """Apply an open re-sort in one go (see above), record the bank's new edges, and settle every band whose range changed
+    (edges_changed), all in the same transaction. [collection], [timezone], [version] and [candidate] are what grading needs for the
+    replay: the bank's gates and time zone, the deciding model and the watching one. Returns the counts, or {"error": code}."""
     rs = bs.get(BandResort, tenant_id)
     if rs is None or rs.job != job:
         return {"error": "NO_RESORT"}
@@ -604,7 +618,11 @@ def resort_apply(bs, tenant_id: str, job: str, now: float, ev: Events) -> dict:
     if old != edges_of(bs, tenant_id):
         _resort_clear(bs, tenant_id)
         return {"error": "EDGES_CHANGED"}
-    staged = dict(bs.execute(select(BandResortLink.link, BandResortLink.band).where(BandResortLink.job == job)).all())
+    staged, histories = {}, {}
+    for link, band, history in bs.execute(select(BandResortLink.link, BandResortLink.band, BandResortLink.history)
+                                          .where(BandResortLink.job == job)).all():
+        staged[link] = band
+        histories[link] = history or []           # a link the core sent: its labels' arrival is known (none, if no history)
     contained = {b: _contained(b, old, new) for b in BANDS}
     out = {"moved": 0, "kept": 0, "fitted": 0, "dropped": 0}
     for row in bs.execute(select(LearningRow).where(LearningRow.tenant_id == tenant_id)).scalars().all():
@@ -625,7 +643,175 @@ def resort_apply(bs, tenant_id: str, job: str, now: float, ev: Events) -> dict:
     _resort_clear(bs, tenant_id)
     ev.audit(ACTOR, "band_edges.resorted", tenant_id, {"from": list(old), "to": list(new), **out}, tenant_id)
     bs.flush()
+    out["bands"] = edges_changed(bs, tenant_id, old, new, collection, timezone, version, candidate, now, ev, histories)
+    bs.flush()
     return out
+
+
+# ---- band states after an edge change -------------------------------------------------------------------------------------------
+#
+# A band whose range is the same at the new edges holds exactly the same rows as before: it keeps its state, its streak and any
+# approval, the model's and a candidate's. A band whose range changed holds different payments, so nothing it earned carries over:
+#   - it goes back to COLLECTING at once (a band on MODEL is decided by the rules again: a security event), its pending two-person
+#     requests are void, and a candidate's approval in it is gone;
+#   - then its weekly gradings are replayed on the rows as they are now sorted (replay_streak), so the evidence already collected
+#     counts at once: if the last [passingEvaluations] weeks would each have passed, it is ELIGIBLE again. Never MODEL: that still
+#     needs two people.
+
+REPLAY_MAX_WEEKS = 52
+
+
+def changed_bands(old, new) -> list[int]:
+    """The bands whose range is different at [new] edges than at [old]."""
+    return [b for b in BANDS if range_of(b, old) != range_of(b, new)]
+
+
+def edges_changed(bs, tenant_id: str, old, new, collection, timezone: str, version: Optional[str], candidate: Optional[str],
+                  now: float, ev: Events, histories: Optional[dict] = None) -> dict[str, dict]:
+    """Settle every band whose range changed (see above). Returns, per changed band, its state before and after and the streak the
+    replay found."""
+    old, new = edges_or_default(old), edges_or_default(new)
+    tz = ZoneInfo(timezone or "UTC")
+    cand = candidate if candidate and candidate != version else None
+    out = {}
+    for band in changed_bands(old, new):
+        gate = (collection.topGate if band == TOP else collection.gate) if collection is not None else None
+        st = _state(bs, tenant_id, band)
+        before = st.state
+        st.state, st.streak, st.counted_week, st.losing, st.losing_week, st.changed_at = COLLECTING, 0, None, 0, None, now
+        st.figures = {}
+        if version is not None:
+            st.model_version = version
+        ev.cancel(tenant_id, band, ("BAND_TO_MODEL", "CANDIDATE_FOR_BAND"))
+        if gate is not None and version is not None:
+            streak, g, ok, why, first, last = replay_streak(bs, tenant_id, band, gate, version, tz, now, histories=histories)
+            st.streak = streak
+            st.counted_week = this_week(now, tz) if streak else None
+            st.figures, st.evaluated_at = _figures(g, ok, why, first, last), now
+            if streak >= gate.passingEvaluations:
+                st.state = ELIGIBLE
+        lo, hi = range_of(band, new)
+        ev.audit(ACTOR, "band_gate.edges_changed", f"{tenant_id}:{band}",
+                 {"band": band, "from": before, "to": st.state, "streak": st.streak,
+                  "replayed": gate is not None and version is not None, "range": [lo, hi], "oldRange": list(range_of(band, old))},
+                 tenant_id)
+        if before == MODEL:
+            ev.security(tenant_id, "HIGH" if band == TOP else "MEDIUM", "BAND_EDGES_CHANGED",
+                        f"{band_label(band, new)}: the bank changed its band edges, so this band now holds other payments; back to "
+                        "the rules until it earns the model again", now)
+        out[str(band)] = {"from": before, "to": st.state, "streak": st.streak}
+        _candidate_after_edges(bs, tenant_id, band, gate, cand, tz, now, ev, histories)
+    bs.flush()
+    return out
+
+
+def _candidate_after_edges(bs, tenant_id: str, band: int, gate, version: Optional[str], tz: ZoneInfo, now: float,
+                           ev: Events, histories: Optional[dict] = None) -> None:
+    """A candidate's progress in a band whose range changed: back to COLLECTING, its approval gone, then replayed the same way."""
+    bc = bs.get(BandCandidate, (tenant_id, band))
+    if bc is None and version is None:
+        return
+    if bc is not None and (version is None or bc.version != version):
+        bs.delete(bc)
+        bs.flush()
+        if version is None:
+            return
+        bc = None
+    if bc is None:
+        bc = BandCandidate(tenant_id=tenant_id, band=band, version=version, state=COLLECTING, streak=0, figures={}, changed_at=now)
+        bs.add(bc)
+    before = bc.state
+    bc.state, bc.streak, bc.counted_week, bc.approved_by, bc.approved_at, bc.changed_at = COLLECTING, 0, None, None, None, now
+    bc.figures = {}
+    if gate is not None:
+        streak, g, ok, why, first, last = replay_streak(bs, tenant_id, band, gate, version, tz, now, candidate=True,
+                                                        histories=histories)
+        bc.streak, bc.counted_week = streak, (this_week(now, tz) if streak else None)
+        bc.figures, bc.evaluated_at = _figures(g, ok, why, first, last), now
+        if streak >= gate.passingEvaluations:
+            bc.state = ELIGIBLE
+    ev.audit(ACTOR, "band_candidate.edges_changed", f"{tenant_id}:{band}",
+             {"band": band, "version": version, "from": before, "to": bc.state, "streak": bc.streak}, tenant_id)
+    bs.flush()
+
+
+def replay_streak(bs, tenant_id: str, band: int, gate: BandGate, version: str, tz: ZoneInfo, now: float, candidate: bool = False,
+                  histories: Optional[dict] = None):
+    """The weekly gradings this band would have had on its rows as they are sorted now: this week's, then each week before it, as
+    the nightly grading would have run then (the same window of payments at least 30 days old by then, the same gate, only rows
+    [version] scored). The streak is how many passed in a row, ending this week, at most REPLAY_MAX_WEEKS. Returns it with this
+    week's grade (g, ok, why, first, last).
+
+    This week is graded exactly as tonight's grading will be. A past week is never graded more kindly than it was then: a label
+    counts only if it had arrived by then ([histories]: link -> [[day, label, source], ...] from the core), and where that is not
+    known (a row whose payment the core no longer holds, or a label that arrived on the day of the grading) every figure takes the
+    worse of the two for the model (grade_as_of)."""
+    streak, current = 0, None
+    for k in range(REPLAY_MAX_WEEKS):
+        at = now - k * 7 * 86_400.0
+        first, last = window(at, tz, max(MIN_WINDOW_WEEKS, gate.minWeeks))
+        rows = _band_rows(bs, tenant_id, band, version, first, last, candidate)
+        g = grade(rows, version) if k == 0 else grade_as_of(rows, version, int(at // 86_400), histories or {})
+        ok, why = passes(g, gate, band == TOP)
+        if current is None:
+            current = (g, ok, why, first, last)
+        if not ok:
+            break
+        streak += 1
+    return (streak, *current)
+
+
+# what a figure may be at worst, for the model: those the gate wants high take the lower value, those it wants low the higher one
+_WORST_LOW = ("genuine", "fraud", "model_caught", "rules_caught", "rules_only_missed", "rules_false")
+_WORST_HIGH = ("model_only_missed", "model_false")
+
+
+def label_as_of(row, day: int, history: Optional[list]) -> list[tuple]:
+    """The (label, label_source) the row could have had at a grading on [day]: one possibility when that is known, two when it is
+    not. [history] None: unknown (the row is labelled, so it was either unlabelled then or already as it is now)."""
+    now_ = (row.label, row.label_source)
+    if row.label == "UNKNOWN":
+        return [now_]                                   # a label never goes back to unknown, so it was unknown then too
+    if history is None:
+        return [("UNKNOWN", None), now_]
+    def apply(entries):
+        st = SimpleNamespace(label="UNKNOWN", label_source=None)
+        for _, lab, src in entries:
+            apply_to_row(st, lab, src)
+        return (st.label, st.label_source)
+    before = [h for h in history if h[0] < day]
+    same = [h for h in history if h[0] == day]
+    return [apply(before)] if not same else [apply(before), apply(before + same)]
+
+
+def grade_as_of(rows, version: Optional[str], day: int, histories: dict) -> Grade:
+    """grade() as a grading on [day] would have seen [rows], counting each label only if it had arrived by then. Where a row's
+    label then is not known (see label_as_of), each figure takes the worse of its possibilities for the model, and the row's week
+    counts only if it was graded in all of them. Never kinder to the model than the real grading on that day was."""
+    g, weeks = Grade(), set()
+    for r in rows:
+        options = label_as_of(r, day, histories.get(r.link) if r.link else None)
+        parts = [grade([SimpleNamespace(**{k: getattr(r, k) for k in ("outcome", "rules_level", "model_level", "model_version",
+                                                                         "candidate_level", "candidate_version", "week_start")},
+                                        label=lab, label_source=src)], version) for lab, src in options]
+        for f in _WORST_LOW:
+            setattr(g, f, getattr(g, f) + min(getattr(p, f) for p in parts))
+        for f in _WORST_HIGH:
+            setattr(g, f, getattr(g, f) + max(getattr(p, f) for p in parts))
+        if all(p.weeks for p in parts):
+            weeks.add(r.week_start)
+    g.weeks, g.week_list = len(weeks), sorted(weeks)
+    return g
+
+
+def _band_rows(bs, tenant_id: str, band: int, version: str, first: str, last: str, candidate: bool = False):
+    """The rows grading reads for one band and one model version, in the window [first, last]: those the version scored as the
+    deciding model or as the watching candidate (only the latter for a candidate's own grading)."""
+    which = (LearningRow.candidate_version == version if candidate
+             else or_(LearningRow.model_version == version, LearningRow.candidate_version == version))
+    return bs.execute(select(LearningRow).where(
+        LearningRow.tenant_id == tenant_id, LearningRow.band == band, which,
+        LearningRow.week_start >= first, LearningRow.week_start <= last)).scalars().all()
 
 
 def _contained(band: int, old: tuple, new: tuple) -> Optional[int]:
