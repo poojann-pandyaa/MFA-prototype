@@ -540,6 +540,10 @@
       load: loadAudit,
       tenant: true
     },
+    bands: {
+      load: loadBands,
+      tenant: true
+    },
     admin: {
       load: () => {},
       tenant: false
@@ -2111,6 +2115,284 @@
       btn.disabled = false;
     }
   }
+  const RUPEE = 100;
+  function indian(n) {
+    return new Intl.NumberFormat("en-IN", {
+      maximumFractionDigits: 0
+    }).format(n);
+  }
+  function rupeesWord(minor) {
+    const r = Math.floor(minor / RUPEE);
+    const trim = x => String(Number(x.toFixed(2)));
+    if (r >= 1e7 && r % 1e5 === 0) return `${trim(r / 1e7)} crore`;
+    if (r >= 1e5 && r % 1e3 === 0) return `${trim(r / 1e5)} lakh`;
+    return indian(r);
+  }
+  function bandLabels(edges) {
+    const n = edges.map(rupeesWord);
+    return [ `₹0–${n[0]}`, `₹${n[0]}–${n[1]}`, `₹${n[1]}–${n[2]}`, `₹${n[2]} and above` ];
+  }
+  function edgesProblem(edges, limits) {
+    if (edges.length !== 3 || edges.some(x => !Number.isInteger(x))) return "Enter three whole-rupee amounts.";
+    if (!(edges[0] < edges[1] && edges[1] < edges[2])) return "Each edge must be higher than the one before.";
+    if (edges[0] < limits.floorMinor) return `Band 1 may not start below ₹${rupeesWord(limits.floorMinor)}.`;
+    if (edges[2] > limits.topCeilingMinor) return `The top band may not start above ₹${rupeesWord(limits.topCeilingMinor)} (the platform's ceiling).`;
+    return null;
+  }
+  function edgesFromForm() {
+    return [ "edge-1", "edge-2", "edge-3" ].map(id => {
+      const v = $(id).value.trim();
+      return v === "" || !/^\d+$/.test(v) ? NaN : Number(v) * RUPEE;
+    });
+  }
+  function rangesTable(labels, extra) {
+    return table([ {
+      label: "Band",
+      render: r => String(r.band)
+    }, {
+      label: "Range",
+      render: r => r.label
+    }, ...extra || [] ], labels.map((label, band) => ({
+      band: band,
+      label: label
+    })), {
+      caption: "Amount bands"
+    });
+  }
+  function renderLiveEdges() {
+    const limits = state.edges;
+    if (!limits) return;
+    const edges = edgesFromForm();
+    const problem = edgesProblem(edges, limits);
+    const same = !problem && edges.every((x, i) => x === limits.edgesMinor[i]);
+    $("edges-invalid").hidden = !problem;
+    $("edges-invalid").textContent = problem || "";
+    const writable = can("policy:write");
+    $("edges-ask").disabled = !writable || Boolean(problem) || same;
+    $("edges-preview").disabled = Boolean(problem) || same;
+    replace($("edges-live"), problem || same ? null : el("div", null, el("p", {
+      class: "label",
+      text: "The bands would be:"
+    }), rangesTable(bandLabels(edges), [ {
+      label: "Now",
+      render: r => limits.labels[r.band]
+    } ])));
+  }
+  function setEdgesForm(edges) {
+    [ "edge-1", "edge-2", "edge-3" ].forEach((id, i) => {
+      $(id).value = String(Math.round(edges[i] / RUPEE));
+    });
+    clear($("edges-preview-body"));
+    renderLiveEdges();
+  }
+  const REQUEST_KIND = {
+    EDGES: "Change the band edges",
+    BAND_TO_MODEL: "Move a band to the model",
+    CANDIDATE_FOR_BAND: "Trust the candidate model in a band",
+    POLICY: "Relax the band switch settings"
+  };
+  function requestWhat(r) {
+    if (r.kind === "EDGES" && r.payload && Array.isArray(r.payload.edges)) {
+      return el("span", null, el("strong", {
+        text: bandLabels(r.payload.edges).join(" · ")
+      }), el("div", {
+        class: "small muted",
+        text: `now ${bandLabels(r.payload.base || []).join(" · ")}`
+      }));
+    }
+    if (r.band !== null && r.band !== undefined) return `Band ${r.band}`;
+    return r.payload && r.payload.relaxes ? r.payload.relaxes.join("; ") : "—";
+  }
+  async function approveRequest(r) {
+    const what = r.kind === "EDGES" ? `Change the bands to ${bandLabels(r.payload.edges).join(", ")}? Every stored row is sorted into the new bands, and every band whose range changes goes back to the rules until it earns the model again.` : `Approve: ${REQUEST_KIND[r.kind] || r.kind}?`;
+    if (!window.confirm(what)) return;
+    let message;
+    try {
+      const out = await api("POST", `/band-gates/requests/${encodeURIComponent(r.id)}/approve`, {});
+      const res = out.result;
+      message = el("p", {
+        class: "notice"
+      }, el("strong", {
+        text: "Approved. "
+      }), res ? `Rows moved: ${res.moved}, kept: ${res.kept}, placed by their old range: ${res.fitted}, removed: ${res.dropped}.` : "");
+    } catch (err) {
+      if (err.status === 401) return;
+      message = errorBox(err);
+    }
+    await loadBands();
+    replace($("edges-result"), message);
+  }
+  function renderRequests(list) {
+    const waiting = (list || []).filter(r => r.status === "PENDING");
+    const mine = state.me ? state.me.id : null;
+    replace($("bands-requests"), table([ {
+      label: "Asked for",
+      render: r => REQUEST_KIND[r.kind] || r.kind
+    }, {
+      label: "What",
+      cls: "wrap-text",
+      render: requestWhat
+    }, {
+      label: "By",
+      cls: "id",
+      render: r => r.requestedBy
+    }, {
+      label: "Expires",
+      render: r => timeCell(r.expiresAt)
+    }, {
+      label: "",
+      render: r => {
+        if (!can("policy:write")) return null;
+        if (r.requestedBy === mine) return el("span", {
+          class: "muted small",
+          text: "yours: another operator approves"
+        });
+        return el("button", {
+          type: "button",
+          class: "btn btn-sm btn-primary",
+          text: "Approve",
+          onclick: () => approveRequest(r)
+        });
+      }
+    } ], waiting, {
+      empty: "Nothing is waiting.",
+      caption: "Requests waiting for a second operator"
+    }));
+  }
+  function pct(x) {
+    return x === null || x === undefined ? "—" : `${Math.round(x * 100)}%`;
+  }
+  function renderGates(gates) {
+    replace($("bands-gates"), table([ {
+      label: "Band",
+      render: g => el("span", null, el("strong", {
+        text: String(g.band)
+      }), " ", g.label)
+    }, {
+      label: "State",
+      render: g => badge(g.state === "MODEL" ? "APPROVED" : g.state === "ELIGIBLE" ? "PENDING" : "NEUTRAL", g.state)
+    }, {
+      label: "Passing weeks in a row",
+      num: true,
+      render: g => `${g.streak} (needs ${g.needs.passingEvaluations})`
+    }, {
+      label: "Genuine",
+      num: true,
+      render: g => String(g.genuine)
+    }, {
+      label: "Fraud",
+      num: true,
+      render: g => String(g.fraud)
+    }, {
+      label: "Fraud caught (model / rules)",
+      render: g => `${pct(g.fraudCaught.model)} / ${pct(g.fraudCaught.rules)}`
+    }, {
+      label: "Still missing",
+      cls: "wrap-text",
+      render: g => (g.missing || []).length ? g.missing.join("; ") : null
+    } ], gates || [], {
+      caption: "Where each band stands"
+    }));
+  }
+  function renderPreview(p) {
+    replace($("edges-preview-body"), el("div", null, el("p", {
+      class: "label",
+      text: "If this change is approved:"
+    }), table([ {
+      label: "Band",
+      render: b => String(b.band)
+    }, {
+      label: "Now",
+      render: b => b.now
+    }, {
+      label: "After",
+      render: b => b.after
+    }, {
+      label: "State",
+      render: b => b.state
+    }, {
+      label: "What happens to it",
+      cls: "wrap-text",
+      render: b => b.changed ? el("span", null, badge("PENDING", "range changes"), " ", b.stateAfter, b.losesModel ? el("div", {
+        class: "error small",
+        text: "It is on the model now: it goes back to the rules until it earns the model again."
+      }) : null, b.losesCandidateApproval ? el("div", {
+        class: "error small",
+        text: "The candidate model's approval in this band is removed."
+      }) : null) : badge("OK", "kept as it is")
+    }, {
+      label: "Payments in it after",
+      num: true,
+      render: b => String(b.payments)
+    }, {
+      label: "Of which moving in",
+      num: true,
+      render: b => String(b.movingIn)
+    } ], p.bands || [], {
+      caption: "What the change would do"
+    }), el("p", {
+      class: "hint",
+      text: "Payments are counted from the decisions the bank still holds (90 days); fewer than 10 are shown as <10. Older rows keep counting only if their whole old range fits one new band."
+    })));
+  }
+  async function onEdgesPreview() {
+    const edges = edgesFromForm();
+    if (edgesProblem(edges, state.edges)) return;
+    try {
+      renderPreview(await api("POST", "/band-edges/preview", {
+        edgesMinor: edges
+      }));
+    } catch (err) {
+      if (err.status === 401) return;
+      replace($("edges-preview-body"), errorBox(err));
+    }
+  }
+  async function onEdgesAsk(ev) {
+    ev.preventDefault();
+    const edges = edgesFromForm();
+    if (edgesProblem(edges, state.edges)) return;
+    if (!window.confirm(`Ask for the bands to become ${bandLabels(edges).join(", ")}? A second, different operator has to approve it.`)) return;
+    let message;
+    try {
+      await api("POST", "/band-edges/request", {
+        edgesMinor: edges
+      });
+      message = el("p", {
+        class: "notice",
+        text: "Asked. It waits below for a second, different operator to approve it; nothing changes until then."
+      });
+    } catch (err) {
+      if (err.status === 401) return;
+      message = errorBox(err);
+    }
+    await loadBands();
+    replace($("edges-result"), message);
+  }
+  async function loadBands() {
+    const body = $("bands-status");
+    clear($("edges-result"));
+    await withBody(body, async () => {
+      const [edges, gates, reqs] = await Promise.all([ api("GET", "/band-edges"), api("GET", "/band-gates"), api("GET", "/band-gates/requests") ]);
+      state.edges = edges;
+      replace(body, el("p", {
+        class: gates.enabled ? "notice" : "muted small",
+        text: gates.enabled ? "The band switch is on for this bank." : "The band switch is off for this bank: payments are decided by the rules and nothing is collected. The edges can still be set."
+      }));
+      replace($("bands-ranges"), rangesTable(edges.labels));
+      $("edges-limits").textContent = `Band 1 may start at ₹${rupeesWord(edges.floorMinor)} or more, and the top band at ₹${rupeesWord(edges.topCeilingMinor)} or less. Whole rupees. The default is ${bandLabels(edges.defaultMinor).join(", ")}.`;
+      const writable = can("policy:write");
+      $("edges-readonly").hidden = writable;
+      if (edges.pending) {
+        replace($("edges-result"), el("p", {
+          class: "notice",
+          text: `A change to ${bandLabels(edges.pending.edgesMinor).join(", ")} is waiting for a second operator (below). Asking for another replaces it.`
+        }));
+      }
+      setEdgesForm(edges.edgesMinor);
+      renderRequests(reqs.requests);
+      renderGates(gates.bands);
+    });
+  }
   function wire() {
     $("login-form").addEventListener("submit", onLogin);
     $("totp-form").addEventListener("submit", onTotp);
@@ -2163,6 +2445,12 @@
     $("key-form").addEventListener("submit", onKeyCreate);
     $("hook-form").addEventListener("submit", onHookCreate);
     $("audit-verify").addEventListener("click", onAuditVerify);
+    $("edges-form").addEventListener("input", renderLiveEdges);
+    $("edges-form").addEventListener("submit", onEdgesAsk);
+    $("edges-preview").addEventListener("click", onEdgesPreview);
+    $("edges-reset").addEventListener("click", () => {
+      if (state.edges) setEdgesForm(state.edges.edgesMinor);
+    });
     $("tenant-form").addEventListener("submit", onTenantCreate);
     $("operator-form").addEventListener("submit", onOperatorCreate);
     window.addEventListener("beforeunload", ev => {
