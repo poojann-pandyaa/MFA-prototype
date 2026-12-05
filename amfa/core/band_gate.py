@@ -97,7 +97,7 @@ def label_histories(s, tenant_id: str) -> dict[str, list[list]]:
     """When each of this bank's payments' labels arrived, as {its row's link: [[day, label, source], ...]} in the order they came,
     the day a whole number of days (UTC). Only labels a row may carry. Lets a replayed weekly grading count a label only if it had
     arrived by then (amfa/bands/engine.grade_as_of)."""
-    from amfa.bands.engine import LABEL_SOURCES, LABELS
+    from amfa.bands.engine import LABELS
     from amfa.core.learning_store import link_of
     out: dict[str, list[list]] = {}
     q = (select(db.RiskLabel.transaction_id, db.RiskLabel.label, db.RiskLabel.source, db.RiskLabel.reported_at)

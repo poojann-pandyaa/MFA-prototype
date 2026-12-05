@@ -11,8 +11,6 @@
 The edge change used throughout: the default (2k, 10k, 1 lakh) to (2k, 10k, 50k). Bands 0 and 1 keep their ranges; band 2 shrinks
 from 10k-1L to 10k-50k (its old rows are split, so without their payments they cannot be placed); band 3 grows from 1L+ to 50k+
 (its old rows all fit). The rows here have no payment behind them, so they are placed by their old range alone."""
-import secrets
-import time
 import uuid
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
