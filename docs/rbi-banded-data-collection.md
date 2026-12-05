@@ -6,7 +6,7 @@ The bank does not give us data to train the AI model. So the model we have (trai
 **lower** checks on its own. Instead:
 
 1. Every payment is recorded only by **amount band**: ₹0–2,000, ₹2,000–10,000, ₹10,000–1 lakh, above ₹1 lakh (section 2a says why
-   four bands and not three).
+   four bands and not three). These are the default; each bank may choose where its four bands split (section 9).
 2. Until a band has enough real evidence, **rules** set the checks for payments in that band. The model can still add checks.
 3. Once a band passes its threshold on real data, the **AI model** decides the checks for that band.
 4. User data is kept to the minimum and protected at every step. **Security comes first**: no phase may make any payment's checks
@@ -56,7 +56,9 @@ payment ──► decision path (unchanged up to here)
   has set up; never fewer checks than either plan.
 - **Off by default.** With the feature off, every decision is exactly what it is today.
 
-### 2a. The bands (decided)
+### 2a. The bands (decided; the default)
+
+These are the edges every bank starts with. A bank may move them, always keeping four bands (section 9).
 
 | Band | Range (rupees) | In paise, half-open | Who pays this |
 |---|---|---|---|
@@ -136,6 +138,8 @@ band 3 may stay on rules for good. That is intended.
 | **Fail closed** | Gate state missing, unreadable or more than 48 hours old ⇒ that band is treated as COLLECTING, the stricter mode. |
 | **Rows cannot be flooded** | At most 10 rows per customer per day count (checked against the existing `txn` table, so no customer id is stored). The gate needs at least 8 distinct weeks and a *win* over the rules, not just volume. |
 | **Labels cannot be faked** | Only labels from the bank's scoped API key and from reviewers count (existing paths). The customer's app cannot label. |
+| **Changing the edges needs two people** | Moving a band edge is never a plain policy save, for anyone, the platform operator included. One operator asks, a different one approves, and a band whose range changes goes back to the rules (section 9). |
+| **Re-sorting sends no amount** | When the edges change, the core works out each row's new band from the payment it holds and sends only the row's link and its band number. The amounts never leave the core (section 9). |
 | **Storage** | The same database, with disk encryption and TLS. Deployment checklist: database and backups in an Indian region. `learning_row` retention is a bank setting (default 365 days); it is anonymous, so the bank can choose to keep it longer. |
 
 ---
@@ -160,9 +164,10 @@ test suite must pass unchanged** at the end of every phase.
 - `amfa/engine/risk/collection_bands.py`: the edges, `band_of(amount_minor)`, `band_for_payment(amount_minor, exposure_minor)`.
 - A `collection` section in the tenant policy (`extra="forbid"`): `enabled` (default false), the gate values for bands 0–2
   (`gate`) and band 3 (`topGate`), the daily cap and retention.
-- The edges are **fixed in code, not a bank setting**. Moving an edge up would put larger payments into a band the model may
-  already be trusted on, and would change what every collected row means. Gate values default to section 2b and have the hard minimums there (2,000 genuine, 50 fraud, 4 weeks, 4
-  passing evaluations) in code.
+- The edges were **fixed in code, not a bank setting**. Moving an edge up would put larger payments into a band the model may
+  already be trusted on, and would change what every collected row means. *Changed later:* each bank now chooses its own edges,
+  and both of those concerns are handled when it does (section 9). Gate values default to section 2b and have the hard minimums
+  there (2,000 genuine, 50 fraud, 4 weeks, 4 passing evaluations) in code.
 
 **Outcome:** a bank's policy can carry the new section; behaviour is unchanged.
 
@@ -175,7 +180,7 @@ test suite must pass unchanged** at the end of every phase.
 - policy:
   - off by default;
   - gate values below the hard minimums refused;
-  - unknown fields refused, including any attempt to set the edges;
+  - unknown fields refused (setting the edges was refused too, until section 9);
   - cannot be enabled for a non-INR bank;
   - a policy stored before this change still loads, with the feature off;
 - the bank's own amount bands are unchanged;
@@ -512,7 +517,8 @@ Tests: 229 in 8 new files:
 - the bank's own amount bands and floors;
 - the biometric consent.
 
-**Not built:** an admin console screen for the band figures and the pending requests. The API is there and tested.
+**Not built (then):** an admin console screen for the band figures and the pending requests. *Built later* with section 9: the
+console's Band switch page.
 
 ---
 
@@ -858,3 +864,121 @@ it failed the same way before this change.
 If the core's database failed in that instant, the band would stand on the model (both approvals were given and checked) without
 its audit entry in the core. Inside the core (the default) both are one transaction.
 
+
+---
+
+## 9. Each bank chooses its own band edges
+
+**Why.** One split does not suit every bank. A small bank may want ₹0–2,000, ₹2,000–10,000, ₹10,000–50,000 and ₹50,000+; a large
+one ₹0–50,000, ₹50,000–1 lakh, ₹1–3 lakh and ₹3 lakh+. So the edges are now a bank setting. There are still **always four
+bands**; only where they split is the bank's.
+
+**What a bank may choose** (`collection.edgesMinor` in its policy, three amounts in paise; `engine/risk/collection_bands.py`):
+- exactly three edges, in whole rupees, each higher than the one before;
+- the first edge at least **₹2,000**, so the lowest band is never too thin to collect evidence in;
+- the top band starting at or below the **platform's ceiling**: ₹5 lakh unless the platform operator sets
+  `AMFA_BAND_TOP_CEILING_MINOR`. A bank cannot put its largest payments under the normal gate by starting the top band at ₹1 crore.
+  The ceiling is checked when the edges change, so a platform lowering it later never makes a bank's saved policy unreadable.
+
+The default stays ₹2,000 / ₹10,000 / ₹1 lakh, so a bank that changes nothing sees no change at all. The top band always has the
+stricter gate (`topGate`), wherever it starts.
+
+**What uses the bank's edges:** the band a payment is decided in, its row, "this band against the customer's usual band", the
+console, and every message the band switch writes. **What does not:** what the rules ask for is still worked out on the fixed
+₹10,000 / ₹1 lakh split, so choosing edges can never make the rules ask for less, and every row's rules level means the same at
+every bank.
+
+### 9a. Changing the edges: two people
+
+| Step | Where |
+|---|---|
+| See the bands, the floor and the ceiling | The console's **Band switch** page, or `GET /admin/api/band-edges` |
+| See what a change would do, per band | **Preview change**, or `POST /admin/api/band-edges/preview`. Per band: its range now and after, whether it keeps its state or goes back to the rules (and loses an approval), and how many payments it would hold (fewer than 10 shown as "<10"). Changes nothing. |
+| The first operator asks | **Ask for this change**, or `POST /admin/api/band-edges/request`. Asking again replaces the waiting change. |
+| A second, different operator approves | **Approve** in the list of waiting requests, or `POST /admin/api/band-gates/requests/{id}/approve` |
+
+A plain policy save that moves an edge is refused for everyone, the platform operator and the bank's API key included
+(`BAND_EDGES_TWO_PERSON`), and so is the "relax the band switch" request. On approval, under the bank's own lock:
+1. the edges must still be the ones the request started from, and still allowed (the ceiling may have moved);
+2. the stored rows are sorted to the new edges (9b);
+3. every band settles (9c);
+4. the policy is saved as a new version with the new edges, audited with both operators.
+
+All four happen, or none.
+
+### 9b. The rows already collected follow the new edges
+
+Collecting continues from the data already collected; nothing starts from zero.
+- **A row whose payment the core still holds** (90 days) goes to the band its 24-hour total falls in at the new edges, worked out
+  exactly as when the payment was decided, from the total stored on its decision.
+- **Only the row's link and its band number leave the core.** The band data never sees an amount. The pairs are staged, then
+  applied in one transaction (`band_resort`, `band_resort_link`, emptied once applied).
+- **A row whose payment is gone** (its link has expired) keeps counting only if its whole old range lies in one new band, and takes
+  that band. Otherwise it is deleted: a row is never guessed into a band.
+- **A payment decided before the change but settled after it** is put in its band at the new edges when its row is written.
+- **Rows waiting in the outbox** for the band service are sorted the same way.
+- **A row built at other edges than the band data's is refused**; the core sorts the data to the bank's edges and sends the row
+  again. The nightly grading never runs on rows sorted by other edges.
+- **If the band data ever gets ahead of the saved policy** (the band service applied a change whose save then failed in the core),
+  the core sorts it back the next time it looks. It reads the bank's edges under the bank's lock, as last saved, so it never undoes
+  a change being approved at that moment.
+
+### 9c. What happens to each band
+
+- **A band whose range is the same** holds exactly the same rows. It keeps its state, its streak, its pending requests and any
+  approval, the model's and a candidate's.
+- **A band whose range changed** holds other payments, so nothing it earned carries over by itself:
+  - it goes back to the rules at once. A band that was on the model raises a security event (`BAND_EDGES_CHANGED`, HIGH for the
+    top band);
+  - its pending two-person requests are void, and a candidate's approval in it is removed;
+  - then its weekly gradings are **replayed** on its rows as they are sorted now. This week is graded exactly as tonight's grading
+    will be; each earlier week as the nightly grading would have graded it then (the same gate, the same window of payments at
+    least 30 days old, only rows the deciding model scored). The streak is the number of weeks in a row that pass. With 4 it is
+    **ELIGIBLE** again, never back on the model: that still needs two people. The nightly grading continues the replayed streak.
+    A candidate's progress is replayed the same way.
+
+**The replay is never kinder than the real gradings were.** A past week counts a fraud or genuine report only if it had arrived by
+then. The core knows when each report arrived (`risk_label.reported_at`, kept 90 days) and sends that with the re-sort, as day
+numbers, held only while the re-sort is applied. Where it is not known (a row whose payment is gone, or a report that arrived on
+the very day of the grading), every figure in the gate takes the value worse for the model:
+- figures the gate wants high (genuine payments, fraud reports, fraud only the rules caught, honest customers the rules bothered)
+  take the lower value;
+- figures it wants low (fraud only the model missed, honest customers the model bothered) take the higher value.
+
+A randomized test checks this figure by figure against the real grading. In practice: where reports came in at the usual pace, the
+month already collected still counts; where they came late or their timing is unknown, the band earns its streak week by week.
+
+### 9d. Files, tests and limits
+
+**Changed:**
+- `engine/risk/collection_bands.py`: the bank's edges, their checks, the floor and the ceiling, labels at any edges;
+- `engine/policy.py`: `collection.edgesMinor`;
+- `engine/band_switch.py`, `engine/context.py`, `core/context_builder.py`: a payment is banded at its bank's edges;
+- `core/learning_store.py`: rows at the bank's edges, payments decided before a change;
+- `core/band_gate.py`: the re-sort, catching up, the edge change and its two-person approval, the preview;
+- `bands/engine.py`, `bands/models.py`, `bands/store.py`, `bands/remote.py`, `bands/service.py`: the bank's edges in the band data
+  (`band_edges`), the staged re-sort, band states after a change, the strict replay, and four more signed service endpoints (18 in
+  all);
+- `core/api_tenant.py`: a policy save cannot move an edge; `core/api_admin.py`: the three `/band-edges` endpoints;
+- `core/static/pages/admin.html`, `core/static/js/admin.js`: the console's **Band switch** page.
+
+**Tested:** 237 new tests in 5 files, each run both inside the core and through the band service where the band data is involved:
+- `tests/engine/test_band_edges.py`, `tests/core/test_band_edges.py`: banks with different edges, the floor and the ceiling,
+  labels, the rules unchanged at any edges, the save guard;
+- `tests/core/test_band_resort.py`: rows sorted from their payment, rows placed by their old range or deleted, nothing
+  half-applied, payments decided before a change, the outbox, and the grading counting the evidence already collected in its new
+  bands;
+- `tests/core/test_band_edges_states.py`: bands kept or sent back, the replay, the strict replay with reports on time, late or of
+  unknown timing, and the randomized check that a replayed week is never kinder than the real one;
+- `tests/core/test_band_edges_change.py`: the two-person change through the admin API, every refusal, the band service down at
+  approval, catching up.
+
+The full suite (engine and core, 923 tests) and the slow end-to-end replays pass. The console page was checked in a browser: one
+operator asked, a second approved, and a read-only operator could do neither.
+
+**Known limits:**
+- **Rows older than 90 days** cannot be placed from their payment; they count only where their old range fits one new band.
+- **The lock between two approvals at the same moment** (`SELECT … FOR UPDATE` on the bank) was tested on SQLite only. It matters
+  on Postgres, which was not available where this was built.
+- **A row that reached the band service more than about five weeks late** (an outage that long, with the row waiting in the
+  outbox) is counted in a replayed week as if it had been there then. A row does not record when it arrived.
