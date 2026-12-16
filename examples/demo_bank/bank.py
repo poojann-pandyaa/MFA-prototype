@@ -414,6 +414,7 @@ class Device(BaseModel):
     touch: bool = False
 
 
+# Money fields are strict: a JSON number only, never "2500" as text or true (finding 6, Dec 2026 phone tests).
 def _paise(v: float) -> float:
     if round(v, 2) != v:
         raise ValueError("amounts have at most two decimal places")
@@ -422,12 +423,12 @@ def _paise(v: float) -> float:
 
 class Transfer(Device):
     payeeRef: str = Field(pattern=r"^BEN-[A-Z0-9]{2,12}$")
-    amountRupees: Annotated[float, Field(gt=0, le=1_00_00_000), AfterValidator(_paise)]
+    amountRupees: Annotated[float, Field(gt=0, le=1_00_00_000, strict=True), AfterValidator(_paise)]
 
 
 class Bill(Device):
     billerRef: str = Field(pattern=r"^BILL-[A-Z]{2,8}$")
-    amountRupees: Annotated[float, Field(gt=0, le=10_00_000), AfterValidator(_paise)]
+    amountRupees: Annotated[float, Field(gt=0, le=10_00_000, strict=True), AfterValidator(_paise)]
 
 
 class AddPayee(Device):
@@ -437,11 +438,11 @@ class AddPayee(Device):
 
 
 class Limit(Device):
-    limitRupees: float = Field(ge=1000, le=MAX_DAILY_LIMIT / 100)
+    limitRupees: float = Field(ge=1000, le=MAX_DAILY_LIMIT / 100, strict=True)
 
 
 class NoCheckLimit(Device):
-    limitRupees: float = Field(ge=500, le=50_000)
+    limitRupees: float = Field(ge=500, le=50_000, strict=True)
 
 
 class HelperAdd(Device):

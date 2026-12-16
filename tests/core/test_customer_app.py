@@ -1168,6 +1168,25 @@ def test_the_code_kind_comes_from_the_passed_code_check_and_only_with_a_code():
     assert _otp_mode(SimpleNamespace(checklist=[item("OTP", "rfc6238-totp", status="PENDING")])) is None
 
 
+# ---- finding 6 (Dec 2026 phone tests): an amount sent as text ("2500") was taken as a number --------------------------------
+
+@pytest.mark.parametrize("kind,body", [
+    ("transfer", {"payeeRef": "BEN-42", "amountRupees": "2500"}),
+    ("transfer", {"payeeRef": "BEN-42", "amountRupees": True}),
+    ("bill", {"billerRef": "BILL-ELEC", "amountRupees": "450"}),
+    ("limit", {"limitRupees": "200000"}),
+    ("nocheck", {"limitRupees": "1000"}),
+])
+def test_money_fields_take_only_numbers(app, kind, body):
+    assert act(app, kind, **body).status_code == 422
+
+
+def test_whole_and_decimal_numbers_still_work_and_a_third_decimal_does_not(app):
+    assert act(app, "transfer", payeeRef="BEN-42", amountRupees=2500).status_code == 201
+    assert act(app, "transfer", payeeRef="BEN-42", amountRupees=99.5).status_code == 201
+    assert act(app, "transfer", payeeRef="BEN-42", amountRupees=10.555).status_code == 422
+
+
 # ---- the learning phase: a new customer confirms payments with the phone's own fingerprint or screen lock ----------
 
 SCORE = {"now": 0.02}
