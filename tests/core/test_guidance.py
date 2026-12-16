@@ -43,3 +43,31 @@ def test_a_reason_is_given_only_if_the_customers_own_numbers_support_it():
     assert "you are in an unfamiliar place" in text and "this payee has not been paid before" in text
     assert "added recently" in customer_notice(plan, TxnType.TRANSFER, {"payee_age_days": 5, "payee_seen": 3, "place_seen": 9})["reason"]
     assert customer_notice(Plan(threatLevel=None, riskReasons=[]), TxnType.TRANSFER, {})["reason"].startswith("This is a routine")
+
+
+# ---- finding 4 (Dec 2026 phone tests): "this device is new to your account" for a phone used minutes ago --------------------
+
+def _device_reason(features, reasons=(("device_age_days", 0.5), ("device_seen", 0.2))):
+    from amfa.engine.context import Plan, TxnType
+    from amfa.engine.rationale import customer_notice
+    return customer_notice(Plan(threatLevel="T2", riskReasons=list(reasons)), TxnType.TRANSFER, features)["reason"]
+
+
+def test_a_phone_never_used_to_pay_is_new_to_the_account():
+    text = _device_reason({"device_age_days": 0, "device_seen": 0})
+    assert "this device is new to your account" in text and "started using" not in text
+
+
+def test_a_phone_used_today_but_first_seen_this_week_is_not_called_new():
+    text = _device_reason({"device_age_days": 3, "device_seen": 5})
+    assert "new to your account" not in text and "you started using this device in the last few days" in text
+
+
+def test_the_age_alone_says_new_only_when_the_phone_was_never_used():
+    only_age = (("device_age_days", 0.5),)
+    assert "new to your account" in _device_reason({"device_age_days": 1, "device_seen": 0}, only_age)
+    assert "started using" in _device_reason({"device_age_days": 1, "device_seen": None}, only_age)   # unknown use: the weaker claim
+
+
+def test_a_phone_older_than_a_week_gives_no_device_reason():
+    assert _device_reason({"device_age_days": 40, "device_seen": 12}).startswith("This is a routine")
