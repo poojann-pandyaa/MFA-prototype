@@ -252,9 +252,22 @@ def _enrol_from(request: Request, raw: dict, model: type[Strict], caller: Client
     data = _open(raw, f"enroll|{hashlib.sha256(token.encode()).hexdigest()}|{factor}", policy=policy, factor=factor)
     try:
         body = model.model_validate(data)
-    except ValidationError:
-        raise ApiError(422, "INVALID_BODY", "the submission is not valid") from None
+    except ValidationError as e:
+        # which rule failed, never what was sent (no frames, audio or keystrokes in the log): "frames: too_short, got 2"
+        problems = [f"{'.'.join(str(x) for x in err['loc'])}: {err['type']}" for err in e.errors(include_input=False, include_url=False)]
+        sizes = {k: len(v) for k, v in (data or {}).items() if isinstance(v, list)} if isinstance(data, dict) else {}
+        log.info("enrolment body refused", extra={"factor": factor, "problems": problems[:5], "listSizes": sizes})
+        raise ApiError(422, "INVALID_BODY", INVALID_ENROLMENT.get(factor, "the submission is not valid")) from None
     return _biometric_enroll(caller, factor, body.model_dump(), rate_key)
+
+
+# What the customer reads when a setup request is malformed (the app shows the message as it is). A refused shape is not a
+# refused face: before this, a setup whose frames could not be used read "the submission is not valid" (finding 20, Dec 2026).
+INVALID_ENROLMENT = {
+    "FACE": "We couldn't use those pictures. Please try again.",
+    "VOICE": "We couldn't use those recordings. Please try again.",
+    "UEBA": "We couldn't use that typing. Please try again.",
+}
 
 
 @router.post("/enrollment/face")

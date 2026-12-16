@@ -1223,6 +1223,29 @@ def test_unknown_and_revoked_tokens_are_still_401(stack, app):
     assert r.status_code == 401 and r.json()["error"]["code"] == "TOKEN_INVALID"
 
 
+# ---- finding 20 (Dec 2026 phone tests): a face setup the server could not use read "the submission is not valid" ------------
+
+def _enrol_post(stack, app, factor, path, body):
+    url = app.post("/api/amfa/enrol", json={"factors": [factor]}).json()["url"]
+    return stack.core.post(f"/c/v1/enrollment/{path}", headers={"authorization": f"Bearer {_token(url)}"}, json=body)
+
+
+@pytest.mark.parametrize("frames", [2, 9])
+def test_a_face_setup_with_the_wrong_number_of_pictures_reads_plainly_and_is_logged_without_them(stack, app, caplog, frames):
+    caplog.set_level("INFO", logger="amfa.client")
+    r = _enrol_post(stack, app, "FACE", "face", {"frames": ["AAAA" * 10] * frames})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "INVALID_BODY"
+    assert r.json()["error"]["message"] == "We couldn't use those pictures. Please try again."
+    rec = next(x for x in caplog.records if x.getMessage() == "enrolment body refused")
+    assert rec.factor == "FACE" and rec.listSizes == {"frames": frames} and rec.problems[0].startswith("frames: too_")
+    assert "AAAA" not in str(rec.__dict__)                                       # nothing that was sent
+
+
+def test_a_malformed_voice_setup_reads_plainly_too(stack, app):
+    r = _enrol_post(stack, app, "VOICE", "voice", {"samples": "not a list"})
+    assert r.status_code == 422 and r.json()["error"]["message"] == "We couldn't use those recordings. Please try again."
+
+
 # ---- the learning phase: a new customer confirms payments with the phone's own fingerprint or screen lock ----------
 
 SCORE = {"now": 0.02}
