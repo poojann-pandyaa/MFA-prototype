@@ -1128,6 +1128,46 @@ def test_a_helper_phone_pays_only_after_the_cooling_off_and_never_after_it_is_re
         _helpers_policy(stack, enabled=False)
 
 
+# ---- finding 5 (Dec 2026 phone tests): a payment confirmed with the authenticator app said "Email code" on the receipt ------
+
+def _claims_seen(stack, monkeypatch, add=None):
+    seen, real = [], stack.bank.AMFA.verify_proof_offline
+
+    def spy(token, **kw):
+        claims = dict(real(token, **kw))
+        seen.append(dict(claims))
+        return {**claims, **(add or {})}
+    monkeypatch.setattr(stack.bank.AMFA, "verify_proof_offline", spy)
+    return seen
+
+
+def test_a_proof_says_an_emailed_code_was_delivered_and_the_receipt_says_email(stack, app, monkeypatch):
+    seen = _claims_seen(stack, monkeypatch)
+    started = act(app, "transfer", payeeRef="BEN-42", amountRupees=10).json()
+    verify(stack, started["challengeUrl"])
+    done = app.post(f"/api/actions/{started['action']['id']}/complete").json()["action"]
+    assert seen[0]["amr"][0] == "otp" and seen[0]["otpm"] == "delivered"      # amr itself is unchanged
+    assert done["confirmedWith"][0] == "Email code"
+
+
+def test_the_receipt_names_the_authenticator_app_when_the_proof_says_totp(stack, app, monkeypatch):
+    _claims_seen(stack, monkeypatch, add={"otpm": "totp"})
+    started = act(app, "transfer", payeeRef="BEN-42", amountRupees=10).json()
+    verify(stack, started["challengeUrl"])
+    done = app.post(f"/api/actions/{started['action']['id']}/complete").json()["action"]
+    assert done["confirmedWith"][0] == "Authenticator app"
+
+
+def test_the_code_kind_comes_from_the_passed_code_check_and_only_with_a_code():
+    from types import SimpleNamespace
+    from amfa.core.orchestrator import _otp_mode
+    item = lambda f, model, status="PASSED": {"factor": f, "status": status, "result": {"modelVersion": model}}
+    assert _otp_mode(SimpleNamespace(checklist=[item("OTP", "rfc6238-totp"), item("UEBA", "x")])) == "totp"
+    assert _otp_mode(SimpleNamespace(checklist=[item("OTP", "delivered-otp")])) == "delivered"
+    assert _otp_mode(SimpleNamespace(checklist=[item("DEVICE", "device-key-ecdsa-p256")])) is None
+    assert _otp_mode(SimpleNamespace(checklist=[item("OTP", "rfc6238-totp", status="PENDING")])) is None
+
+
 # ---- the learning phase: a new customer confirms payments with the phone's own fingerprint or screen lock ----------
 
 SCORE = {"now": 0.02}

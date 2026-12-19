@@ -768,7 +768,7 @@ def settle(c: dict, a: dict) -> dict:
             a["status"], a["detail"] = "FAILED", f"approval could not be verified ({e.code})"
             _save()
             return a
-        names = {**AMR_NAMES, "otp": code_label(c)}
+        names = {**AMR_NAMES, "otp": "Authenticator app" if claims.get("otpm") == "totp" else code_label(c)}
         a["status"], a["confirmedWith"] = "SETTLING", [names.get(m, m) for m in claims.get("amr", [])]
         _save()   # on disk before the one step that cannot be undone
         try:
