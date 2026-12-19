@@ -19,6 +19,7 @@ from amfa.factors.voice.gallery import SpeakerGallery, identify
 
 FACTOR = "VOICE"
 MIN_VOICED_S = 1.0
+MIN_SPEECH_S = 0.6          # seconds with a voice's pitch (media.speech_seconds); silence, breathing and rustle score 0
 MAX_CLIPPED = 0.01
 MIN_SNR_DB = 8.0
 ENROLL_CONSISTENCY_MIN = 0.30
@@ -44,7 +45,7 @@ web.install(app, body_limits=[("/factor/", 32 * 1024 * 1024)])
 
 
 def _quality_problem(q: dict) -> str | None:
-    if q["voicedS"] < MIN_VOICED_S:
+    if q["voicedS"] < MIN_VOICED_S or q.get("speechS", 0.0) < MIN_SPEECH_S:
         return "NOT_ENOUGH_SPEECH"
     if q["clippedRatio"] > MAX_CLIPPED:
         return "AUDIO_CLIPPED"
@@ -91,7 +92,8 @@ def enroll(req: EnrollRequest) -> EnrollResult:
     return EnrollResult(factor=FACTOR, enrolled=True, modelVersion=vm.speaker().version,
                         quality={"samples": len(embs), "minPairSimilarity": round(min(sims), 3),
                                  "padScores": [round(p, 3) for p in pads],
-                                 "voicedS": [q["voicedS"] for _, _, q in decoded]},
+                                 "voicedS": [q["voicedS"] for _, _, q in decoded],
+                                 "speechS": [q.get("speechS") for _, _, q in decoded]},
                         latencyMs=ms())
 
 
@@ -100,6 +102,7 @@ def _pad_verdict(score: float) -> str:
     if vm.PAD_MODE == "shadow":
         return "SHADOW"
     return "BONAFIDE" if score > vm.PAD_THRESHOLD else "SPOOF"
+
 
 
 @app.post("/factor/verify", response_model=FactorResult, dependencies=[Depends(internal_auth)])

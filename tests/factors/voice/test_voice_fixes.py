@@ -1,0 +1,128 @@
+"""The voice fixes from the December 2026 phone tests: P12 (a replayed recording of other words passed), P21 (silent
+recordings enrolled, a silent check passed once) and the anti-spoof model switched on. Scripted models, no weights."""
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from amfa.common.contract import PadMode
+from amfa.common.media import audio_quality, speech_seconds
+from amfa.factors.base import internal_auth
+from amfa.factors.voice import models as vm
+from amfa.factors.voice import service
+from tests.factors.voice.test_service import QUALITY, FakePad, FakeSpeaker, enrol
+
+SR = 16000
+RNG = np.random.default_rng(5)
+
+# ---- what counts as speech (media.speech_seconds) -----------------------------------------------------------------------------
+
+def voice(seconds=3.0):
+    """Something with a voice's structure: a pitch that glides between 110 and 190 Hz, its harmonics, and syllables."""
+    t = np.arange(int(SR * seconds)) / SR
+    f0 = 150 + 40 * np.sin(2 * np.pi * 0.7 * t)
+    phase = 2 * np.pi * np.cumsum(f0) / SR
+    w = sum(np.sin(k * phase) / k for k in range(1, 8))
+    return (0.3 * w * (np.sin(2 * np.pi * 3 * t) > -0.3)).astype(np.float32)
+
+
+def breathing(seconds=8.0):
+    """A "silent" phone recording: low room noise, a breath or rustle every second, taps on the case."""
+    n = int(SR * seconds)
+    w = RNG.standard_normal(n) * 0.003
+    for i in RNG.integers(0, n - 6000, size=int(seconds)):
+        k = int(RNG.integers(1500, 6000))
+        w[i:i + k] += np.hanning(k) * RNG.standard_normal(k) * RNG.uniform(0.05, 0.3)
+    for i in RNG.integers(0, n - 3, size=3):
+        w[i:i + 3] += RNG.uniform(-0.9, 0.9, 3)
+    return w.astype(np.float32)
+
+
+def test_a_voice_counts_as_speech():
+    assert speech_seconds(voice()) > 1.5
+
+
+@pytest.mark.parametrize("name,wav", [
+    ("digital silence", np.zeros(4 * SR, np.float32)),
+    ("faint hiss", (RNG.standard_normal(4 * SR) * 3e-4).astype(np.float32)),
+    ("loud white noise", (RNG.standard_normal(4 * SR) * 0.2).astype(np.float32)),
+    ("mains hum", (0.2 * np.sin(2 * np.pi * 50 * np.arange(4 * SR) / SR)).astype(np.float32)),
+])
+def test_noise_is_not_speech(name, wav):
+    assert speech_seconds(wav) < service.MIN_SPEECH_S, name
+
+
+def test_breathing_and_rustle_is_not_speech_though_the_old_loudness_measure_called_it_speech():
+    """P21: recordings like this had a second or more of "voiced" (loud) frames, and three of them enrolled."""
+    w = breathing()
+    q = audio_quality(w)
+    assert q["voicedS"] >= service.MIN_VOICED_S                    # the old measure is fooled
+    assert q["speechS"] < service.MIN_SPEECH_S                     # the new one is not
+    assert service._quality_problem(q) == "NOT_ENOUGH_SPEECH"
+
+
+def test_a_voice_passes_the_quality_check():
+    assert service._quality_problem(audio_quality(voice())) is None
+
+
+PROMPT = "canyon garden orbit 1 8 4 7"
+
+
+# ---- the service --------------------------------------------------------------------------------------------------------------
+
+class FakeASR:
+    version = "fake-asr"
+
+    def __init__(self):
+        self.spoken = True
+
+    def check(self, wav, prompt):
+        return {"spoken": self.spoken, "recall": 1.0 if self.spoken else 0.1, "digitRecall": 1.0 if self.spoken else 0.0,
+                "heardTokens": 7, "model": self.version}
+
+    def check_sentence(self, wav):
+        return {"spoken": self.spoken, "sentence": 0, "recall": 1.0 if self.spoken else 0.1, "heardTokens": 7,
+                "model": self.version}
+
+
+@pytest.fixture
+
+
+def env(monkeypatch):
+    pad, asr = FakePad(), FakeASR()
+    quality = dict(QUALITY)
+    monkeypatch.setattr(vm, "speaker", lambda: FakeSpeaker())
+    monkeypatch.setattr(vm, "pad", lambda: pad)
+    monkeypatch.setattr(vm, "asr", lambda: asr)
+    monkeypatch.setattr(service, "decode_audio",
+                        lambda data: (np.full(16000, float(data), dtype=np.float32), f"d{data}", dict(quality)))
+    service.app.dependency_overrides[internal_auth] = lambda: None
+    yield TestClient(service.app), pad, asr, quality
+    service.app.dependency_overrides.clear()
+
+
+def check(client, tenant, code, pad_mode=PadMode.TERMINAL, prompt=PROMPT):
+    body = {"tenantId": tenant, "userId": "cu_1", "sessionId": "s", "transactionId": "t",
+            "challenge": {"prompt": prompt}, "padMode": pad_mode.value, "payload": {"audio": str(code)}}
+    return client.post("/factor/verify", json=body).json()
+
+
+def setup(client, tenant, codes=("1.01", "1.02", "1.03")):
+    body = {"tenantId": tenant, "userId": "cu_1", "payload": {"samples": list(codes)}}
+    return client.post("/factor/enroll", json=body).json()
+
+
+def test_a_silent_check_fails(env):
+    """P21: a silent check passed once."""
+    client, pad, asr, quality = env
+    enrol("tn_f4", {"cu_1": 1})
+    quality["speechS"] = 0.0
+    r = check(client, "tn_f4", 1.0)
+    assert r["status"] == "FAILED" and r["failureReason"] == "NOT_ENOUGH_SPEECH"
+
+
+def test_setup_from_silent_recordings_is_refused(env):
+    """P21: three silent recordings enrolled."""
+    client, _, _, quality = env
+    quality["speechS"] = 0.0
+    r = setup(client, "tn_f5")
+    assert r["enrolled"] is False and r["reason"] == "NOT_ENOUGH_SPEECH"

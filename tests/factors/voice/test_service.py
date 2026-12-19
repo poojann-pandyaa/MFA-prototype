@@ -9,7 +9,7 @@ from amfa.factors.voice import models as vm
 from amfa.factors.voice import service
 from tests.factors.voice.test_identification import embed
 
-QUALITY = {"voicedS": 3.0, "clippedRatio": 0.0, "snrDb": 25.0}
+QUALITY = {"voicedS": 3.0, "clippedRatio": 0.0, "snrDb": 25.0, "speechS": 2.5}
 VERSION = "fake-ecapa"
 
 
