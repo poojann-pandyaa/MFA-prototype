@@ -209,6 +209,13 @@ def test_setup_without_the_sentences_is_refused(env):
     assert r["enrolled"] is False and r["reason"] == "SENTENCE_NOT_SPOKEN"
 
 
+def test_setup_from_recorded_or_synthetic_voices_is_refused(env):
+    client, pad, _, _ = env
+    pad.score_value = vm.PAD_THRESHOLD - 2
+    r = setup(client, "tn_f7")
+    assert r["enrolled"] is False and r["reason"] == "REJECTED_SPOOF"
+
+
 def test_setup_from_three_live_readings_works(env):
     client, pad, _, _ = env
     pad.score_value = vm.PAD_THRESHOLD + 3

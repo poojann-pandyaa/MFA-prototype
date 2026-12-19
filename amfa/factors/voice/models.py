@@ -142,6 +142,14 @@ def speaker() -> EcapaSpeaker:
     return EcapaSpeaker()
 
 
+def spoof_check(wav: np.ndarray) -> dict:
+    """The anti-spoof check on one recording: a spoof if the anti-spoof model scores it at or below PAD_THRESHOLD."""
+    p = pad()
+    score = p.score(wav)
+    synthetic = score <= PAD_THRESHOLD
+    return {"score": score, "spoof": synthetic, "why": "SYNTHETIC" if synthetic else None, "model": p.version}
+
+
 # The spoken-phrase check. "enforce" (default): a check whose words were not spoken fails, so a recording of anything else,
 # made before the random prompt existed, cannot pass. "advisory" only notes it (that let a replayed recording of a
 # different sentence through on 2026-12-06); "off" skips it.

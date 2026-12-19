@@ -84,8 +84,14 @@ def enroll(req: EnrollRequest) -> EnrollResult:
             return EnrollResult(factor=FACTOR, enrolled=False, reason="SENTENCE_NOT_SPOKEN",
                                 quality={"sentenceRecall": [x["recall"] for x in sentences]}, latencyMs=ms())
 
+    checks = [vm.spoof_check(w) for w, _, _ in decoded]
+    pads = [c["score"] for c in checks]
+    spoofed = sum(c["spoof"] for c in checks)
+    if vm.PAD_MODE == "on" and spoofed * 2 >= len(checks):    # most of the setup recordings sound played back or synthetic
+        return EnrollResult(factor=FACTOR, enrolled=False, reason="REJECTED_SPOOF",
+                            quality={"padScores": [round(p, 3) for p in pads],
+                                     "spoofWhy": [c["why"] for c in checks]}, latencyMs=ms())
     embs = [vm.speaker().embed(w) for w, _, _ in decoded]
-    pads = [vm.pad().score(w) for w, _, _ in decoded]
     sims = [float(embs[i] @ embs[j]) for i in range(len(embs)) for j in range(i + 1, len(embs))]
     if min(sims) < ENROLL_CONSISTENCY_MIN:
         return EnrollResult(factor=FACTOR, enrolled=False, reason="INCONSISTENT_SPEAKER",
@@ -105,11 +111,11 @@ def enroll(req: EnrollRequest) -> EnrollResult:
                         latencyMs=ms())
 
 
-def _pad_verdict(score: float) -> str:
-    """SHADOW while the anti-spoof model only reports (models.PAD_MODE); the session never counts it as a spoof warning."""
+def _pad_verdict(check: dict) -> str:
+    """SHADOW while the anti-spoof checks only report (models.PAD_MODE); the session never counts it as a spoof warning."""
     if vm.PAD_MODE == "shadow":
         return "SHADOW"
-    return "BONAFIDE" if score > vm.PAD_THRESHOLD else "SPOOF"
+    return "SPOOF" if check["spoof"] else "BONAFIDE"
 
 
 
@@ -139,12 +145,13 @@ def verify(req: VerifyRequest) -> FactorResult:
     if hit:
         return result(SPOOF_DETECTED, hit, livenessPassed=False)
 
-    pad_score = vm.pad().score(wav)
+    check = vm.spoof_check(wav)
+    pad_score = check["score"]
     shadow = vm.PAD_MODE == "shadow"
-    bonafide = shadow or pad_score > vm.PAD_THRESHOLD            # in shadow the anti-spoof score decides nothing
-    pad = PadResult(ran=True, verdict=_pad_verdict(pad_score),
+    bonafide = shadow or not check["spoof"]                       # in shadow the anti-spoof checks decide nothing
+    pad = PadResult(ran=True, verdict=_pad_verdict(check),
                     score=round(pad_score, 4), threshold=round(vm.PAD_THRESHOLD, 4),
-                    model=vm.pad().version, mode=req.padMode)
+                    model=check["model"], mode=req.padMode)
     common = dict(livenessPassed=None if shadow else bonafide, livenessScore=round(pad_score, 4), pad=pad)
     if not bonafide and req.padMode is PadMode.TERMINAL:
         return result(SPOOF_DETECTED, "PRESENTATION_ATTACK_DETECTED", **common)
@@ -204,9 +211,9 @@ def identify_voice(req: IdentifyRequest) -> dict:
     if problem:
         return out("REJECTED_INPUT", problem, quality=q)
 
-    pad_score = vm.pad().score(wav)
-    bonafide = vm.PAD_MODE == "shadow" or pad_score > vm.PAD_THRESHOLD
-    pad = {"verdict": _pad_verdict(pad_score), "score": round(pad_score, 4),
+    check = vm.spoof_check(wav)
+    bonafide = vm.PAD_MODE == "shadow" or not check["spoof"]
+    pad = {"verdict": _pad_verdict(check), "score": round(check["score"], 4),
            "threshold": round(vm.PAD_THRESHOLD, 4), "mode": req.padMode.value}
     if not bonafide and req.padMode is PadMode.TERMINAL:
         return out("REJECTED_SPOOF", "PRESENTATION_ATTACK_DETECTED", pad=pad)
@@ -237,4 +244,5 @@ def health() -> dict:
     return {"service": "voice", "status": "up" if all(a["verified"] for a in pins) else "degraded",
             "models": pins, "matchThreshold": vm.MATCH_THRESHOLD, "padThreshold": vm.PAD_THRESHOLD,
             "identThreshold": vm.IDENT_THRESHOLD, "identMargin": vm.IDENT_MARGIN,
-            "padDefaultMode": "advisory", "padMode": vm.PAD_MODE, "promptCheck": vm.PROMPT_CHECK, "store": store.ping()}
+            "padDefaultMode": "terminal", "padMode": vm.PAD_MODE, "padModel": vm.PAD_MODEL,
+            "promptCheck": vm.PROMPT_CHECK, "store": store.ping()}
