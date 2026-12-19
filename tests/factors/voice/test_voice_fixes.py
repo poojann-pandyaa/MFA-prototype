@@ -330,3 +330,11 @@ def test_the_layer4_graph_is_pinned_and_built_from_the_pinned_model():
     assert len(pin.sha256) == 64 and pin.license == "MIT" and pin.source.startswith("derived: scripts/voice_pad_layer4.py")
     src = [p.path for p in artifacts.PINS]
     assert src.index("voice/w2v2_aasist/w2v2-aasist.onnx") < src.index(pin.path)     # fetched before it is built
+
+
+# ---- the voiceprint line ------------------------------------------------------------------------------------------------------
+
+def test_the_voiceprint_line_holds_false_accepts_near_one_in_a_thousand():
+    """2026-12-19: on NISP (345 Indian speakers, one studio microphone) 1.76% of impostor trials passed 0.50 and 0.11%
+    pass 0.62; on our phone no impostor scored above 0.44. The old line, 0.25, let one teammate pass as another."""
+    assert 0.60 <= vm.MATCH_THRESHOLD <= 0.65 and vm.IDENT_THRESHOLD >= vm.MATCH_THRESHOLD

@@ -29,7 +29,13 @@ PAD_THRESHOLD = float(os.getenv("AMFA_VOICE_PAD_THRESHOLD", _PAD_DEFAULT_THRESHO
 # AMFA_VOICE_PAD: "on" (default) lets the anti-spoof verdict decide (advisory or terminal, per bank). "shadow" scores and
 # reports every recording but never warns or rejects on it: for measuring a new model before trusting it.
 PAD_MODE = "shadow" if os.getenv("AMFA_VOICE_PAD", "on").strip().lower() == "shadow" else "on"
-MATCH_THRESHOLD = max(float(os.getenv("AMFA_VOICE_MATCH_THRESHOLD", "0.25")), 0.20)
+# The voiceprint match (ECAPA cosine). At 0.25 one teammate's voice passed as another's (2026-12-18, 3 speakers on real
+# phone recordings). Measured 2026-12-19 on many voices, each enrolled from 3 clips as setup does: on NISP (345 Indian
+# speakers, one studio microphone, so impostors sound alike) 1.76% of 830,760 impostor trials pass 0.50 and 0.11% pass
+# 0.62, while 0.58% of 2,415 genuine checks are refused at 0.62; on LibriSpeech (40 speakers, varied recordings) no
+# impostor passes 0.62 and 6.4% of 280 genuine checks are refused; on our phone, 1 of 35 genuine checks (0.599) is refused
+# at 0.62 and no impostor scored above 0.44. 0.62 holds false accepts near 1 in 1,000 at the cost of more retries.
+MATCH_THRESHOLD = max(float(os.getenv("AMFA_VOICE_MATCH_THRESHOLD", "0.62")), 0.20)
 IDENT_THRESHOLD = max(float(os.getenv("AMFA_VOICE_IDENT_THRESHOLD", "0.30")), MATCH_THRESHOLD)
 IDENT_MARGIN = max(float(os.getenv("AMFA_VOICE_IDENT_MARGIN", "0.05")), 0.0)
 NB_SAMP = 64_600
