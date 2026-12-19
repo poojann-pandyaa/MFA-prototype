@@ -427,6 +427,15 @@ FACE_UNIFORM_REASONS = {"HEAD_TURN_NOT_OBSERVED", "HEAD_TURN_NOT_CONTINUOUS", "N
                         "NOT_ENOUGH_LIVE_FRAMES", "IDENTITY_CHANGED_DURING_TURN", "FACE_MISMATCH"}
 
 
+def _otp_mode(sess: db.AuthSession) -> str | None:
+    """How the passed one-time code was made: "totp" (authenticator app), "delivered" (email or SMS), or None without one."""
+    for i in sess.checklist:
+        if i["factor"] == "OTP" and i["status"] == PASSED:
+            model = (i.get("result") or {}).get("modelVersion")
+            return "totp" if model == "rfc6238-totp" else "delivered" if model == "delivered-otp" else None
+    return None
+
+
 def _client_result(res: dict, item: dict) -> dict:
     reason = res.get("failureReason")
     if item["factor"] == "FACE" and reason in FACE_UNIFORM_REASONS:
@@ -504,7 +513,7 @@ def _resolve(s, sess, txn, customer, tenant, policy: TenantPolicy, verdict: str)
         proof = proofs.issue(tenant_id=tenant.id, customer_ref=customer.external_ref, txn=txn,
                              session_id=sess.id, plan_id=sess.plan_id, factors=passed,
                              risk_band=sess.risk_band, floor=_ctx(sess).policy.actionFloor.value,
-                             ttl_s=policy.proofTtlSeconds, s=s)
+                             ttl_s=policy.proofTtlSeconds, otp_mode=_otp_mode(sess), s=s)
         _learn(s, sess, txn, customer, tenant)
         _teach_phase(s, txn, customer, policy)
         learning_store.record(s, txn, now)
@@ -729,7 +738,8 @@ def review_decision(s, case: db.ReviewCase, approve: bool, operator: db.Operator
         proof = proofs.issue(tenant_id=tenant.id, customer_ref=customer.external_ref, txn=txn,
                              session_id=sess.id, plan_id=sess.plan_id, factors=passed + ["review"],
                              risk_band=sess.risk_band, floor=_ctx(sess).policy.actionFloor.value,
-                             ttl_s=policy.proofTtlSeconds, review_by=f"{case.first_approver},{operator.id}", s=s)
+                             ttl_s=policy.proofTtlSeconds, review_by=f"{case.first_approver},{operator.id}",
+                             otp_mode=_otp_mode(sess), s=s)
         txn.status = "AUTHORIZED"
         out["proofIssued"] = True
         webhooks.emit(s, tenant.id, "transaction.authorized", {
