@@ -142,6 +142,7 @@ def env(monkeypatch):
     monkeypatch.setattr(vm, "speaker", lambda: FakeSpeaker())
     monkeypatch.setattr(vm, "pad", lambda: pad)
     monkeypatch.setattr(vm, "asr", lambda: asr)
+    monkeypatch.setattr(vm, "replay_head", lambda: None)
     monkeypatch.setattr(service, "decode_audio",
                         lambda data: (np.full(16000, float(data), dtype=np.float32), f"d{data}", dict(quality)))
     service.app.dependency_overrides[internal_auth] = lambda: None
@@ -245,3 +246,87 @@ def test_either_recogniser_hearing_the_prompt_is_enough_and_neither_is_not():
     assert a.check(None, PROMPT)["spoken"]                        # US-English missed three digits, Indian-English none
     heard["in"] = "canyon garden orbit two"
     assert not a.check(None, PROMPT)["spoken"]
+
+
+# ---- the replay detector (XLS-R layer 4 of W2V2-AASIST) -----------------------------------------------------------------------
+
+class FakeHead:
+    version = "fake-replay"
+    threshold = 0.0
+
+    def __init__(self, value):
+        self.value = value
+
+    def score(self, wav):
+        return self.value
+
+
+def test_a_voice_played_from_a_loudspeaker_is_refused_and_the_reason_kept(env, monkeypatch):
+    client, pad, asr, _ = env
+    enrol("tn_r1", {"cu_1": 1})
+    pad.score_value = vm.PAD_THRESHOLD + 5                       # W2V2-AASIST hears real speech...
+    monkeypatch.setattr(vm, "replay_head", lambda: FakeHead(-1.0))  # ...the replay detector hears a loudspeaker
+    r = check(client, "tn_r1", 1.0)
+    assert r["status"] == "SPOOF_DETECTED" and r["failureReason"] == "PRESENTATION_ATTACK_DETECTED"
+    assert r["detail"]["antiSpoof"]["why"] == "REPLAYED" and r["pad"]["model"].endswith("fake-replay")
+
+
+def test_synthetic_speech_is_refused_whatever_the_replay_detector_says(env, monkeypatch):
+    client, pad, asr, _ = env
+    enrol("tn_r2", {"cu_1": 1})
+    pad.score_value = vm.PAD_THRESHOLD - 1
+    monkeypatch.setattr(vm, "replay_head", lambda: FakeHead(3.0))
+    r = check(client, "tn_r2", 1.0)
+    assert r["status"] == "SPOOF_DETECTED" and r["detail"]["antiSpoof"]["why"] == "SYNTHETIC"
+
+
+def test_a_live_voice_passes_both_and_the_replay_score_is_recorded(env, monkeypatch):
+    client, pad, asr, _ = env
+    enrol("tn_r3", {"cu_1": 1})
+    pad.score_value = vm.PAD_THRESHOLD + 5
+    monkeypatch.setattr(vm, "replay_head", lambda: FakeHead(2.5))
+    r = check(client, "tn_r3", 1.0)
+    assert r["status"] == "PASSED" and r["detail"]["antiSpoof"] == {"why": None, "replayScore": 2.5, "replayThreshold": 0.0}
+
+
+def test_setup_from_recordings_played_back_is_refused(env, monkeypatch):
+    client, pad, _, _ = env
+    pad.score_value = vm.PAD_THRESHOLD + 5
+    monkeypatch.setattr(vm, "replay_head", lambda: FakeHead(-1.0))
+    r = setup(client, "tn_r4")
+    assert r["enrolled"] is False and r["reason"] == "REJECTED_SPOOF" and r["quality"]["spoofWhy"] == ["REPLAYED"] * 3
+
+
+def test_the_shipped_replay_detector_reads_layer_4_and_was_judged_on_clips_it_never_heard():
+    from amfa.factors.voice import replay
+    h = replay.head()
+    assert h is not None and len(h.coef) == len(h.mean) == 1024
+    assert h.card["trainedOn"]["ownRecordings"] == 0 and "CC BY-NC" in h.card["licences"]["ASVspoof 2017 v2"]
+    sets = h.card["measured"]["sets"]
+    assert sets["own_replay (spoof)"] == [0.0, 44] and sets["own_live (live)"] == [0.0, 44]
+    assert sets["asv17_eval (spoof)"][0] < 25 and sets["nisp (live)"][0] <= 5
+    assert h.card["measured"]["asvspoof2017Eval"]["replayAcceptedUnheardLoudspeakers"][1] > 1000
+
+
+def test_layer4_mean_averages_frames_of_the_first_item():
+    from amfa.factors.voice.replay import layer4_mean
+    a = np.zeros((3, 1, 4), np.float32)
+    a[:, 0, 0] = [1, 2, 3]
+    assert layer4_mean(a).tolist() == [2.0, 0.0, 0.0, 0.0]
+
+
+def test_without_the_layer4_graph_there_is_no_replay_score(env, monkeypatch):
+    client, pad, asr, _ = env
+    enrol("tn_r5", {"cu_1": 1})
+    pad.score_value = vm.PAD_THRESHOLD + 5
+    monkeypatch.setattr(pad, "analyse", lambda wav: (pad.score_value, None), raising=False)
+    monkeypatch.setattr(vm, "replay_head", lambda: FakeHead(-1.0))   # weights installed, but nothing to read
+    r = check(client, "tn_r5", 1.0)
+    assert r["status"] == "PASSED" and r["detail"]["antiSpoof"] == {"why": None, "replayScore": None, "replayThreshold": None}
+
+
+def test_the_layer4_graph_is_pinned_and_built_from_the_pinned_model():
+    pin = next(p for p in artifacts.PINS if p.path == "voice/w2v2_aasist/w2v2-aasist-l4.onnx")
+    assert len(pin.sha256) == 64 and pin.license == "MIT" and pin.source.startswith("derived: scripts/voice_pad_layer4.py")
+    src = [p.path for p in artifacts.PINS]
+    assert src.index("voice/w2v2_aasist/w2v2-aasist.onnx") < src.index(pin.path)     # fetched before it is built

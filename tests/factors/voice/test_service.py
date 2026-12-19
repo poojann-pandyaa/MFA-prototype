@@ -29,12 +29,16 @@ class FakePad:
     def score(self, wav):
         return self.score_value
 
+    def analyse(self, wav):                                       # what the layer-4 graph gives the replay detector
+        return self.score_value, np.zeros(1024, np.float32)
+
 
 @pytest.fixture
 def env(monkeypatch):
     pad = FakePad()
     monkeypatch.setattr(vm, "speaker", lambda: FakeSpeaker())
     monkeypatch.setattr(vm, "pad", lambda: pad)
+    monkeypatch.setattr(vm, "replay_head", lambda: None)          # scripted audio; the replay detector has its own tests
     monkeypatch.setattr(service, "decode_audio",
                         lambda data: (np.full(16000, float(data), dtype=np.float32), "d", dict(QUALITY)))
     service.app.dependency_overrides[internal_auth] = lambda: None
@@ -213,7 +217,7 @@ def test_the_service_hands_on_the_raw_recording_only_the_anti_spoof_model_rescal
     """pad_input runs inside the anti-spoof model: the recording the voiceprint is made from is unchanged."""
     client, pad = env
     seen = []
-    pad.score = lambda wav: (seen.append(wav), 0.0)[1]
+    pad.analyse = lambda wav: (seen.append(wav), (0.0, None))[1]
     enrol("tn_v6", {"cu_1": 1})
     assert check(client, "tn_v6", "cu_1", 1.0)["status"] == "PASSED"
     assert float(seen[0][0]) == 1.0                                       # the scripted audio, not rescaled

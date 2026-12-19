@@ -22,7 +22,8 @@ os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 PAD_MODEL = (os.getenv("AMFA_VOICE_PAD_MODEL", "w2v2-aasist") or "w2v2-aasist").strip().lower()
 # Scores are the bona fide logit minus the spoof logit for w2v2-aasist, the bona fide log-probability for rawnet2; above the
 # threshold is a live voice. The w2v2-aasist line, measured 2026-12-18 on real phone recordings (3 speakers, 44 clips) and 300
-# Svarah voices: at -11.5 it refused none of the 44 and 2.3% of Svarah; at -9.5 (the first guess) it refused 14% of the 44.
+# Svarah voices: at -11.5 it refused none of the 44 and 2.3% of Svarah; at -9.5 (the first guess) it refused 14% of the 44. At
+# -11.5 it alone lets most replays through (90.9% of 1,342 ASVspoof 2017 replays), which is what the replay detector (replay.py) is for.
 _PAD_DEFAULT_THRESHOLD = {"w2v2-aasist": "-11.5", "rawnet2": "-0.6931471805599453"}
 PAD_THRESHOLD = float(os.getenv("AMFA_VOICE_PAD_THRESHOLD", _PAD_DEFAULT_THRESHOLD.get(PAD_MODEL, "-9.5")))
 # AMFA_VOICE_PAD: "on" (default) lets the anti-spoof verdict decide (advisory or terminal, per bank). "shadow" scores and
@@ -91,22 +92,34 @@ class RawNet2PAD:
 
 
 class W2V2AasistPAD:
-    """wav2vec 2.0 XLS-R + AASIST as an ONNX graph (no fairseq needed): 64,600 samples in, [spoof, bona fide] logits out."""
+    """wav2vec 2.0 XLS-R + AASIST as an ONNX graph (no fairseq needed): 64,600 samples in, [spoof, bona fide] logits out.
+    Where scripts/voice_pad_layer4.py has written the graph with the XLS-R layer-4 output (same weights, same logits), the
+    same pass also gives the replay detector its input (analyse); without it there is no replay check."""
+
+    LAYER4 = "voice/w2v2_aasist/w2v2-aasist-l4.onnx"
 
     def __init__(self) -> None:
         import onnxruntime as ort
-        path = artifacts.verified("voice/w2v2_aasist/w2v2-aasist.onnx")
+        self.layer4 = artifacts.resolve(self.LAYER4).exists()
+        path = artifacts.verified(self.LAYER4 if self.layer4 else "voice/w2v2_aasist/w2v2-aasist.onnx")
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = int(os.getenv("AMFA_TORCH_THREADS", "2"))
         self.sess = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
+        self._outputs = ["logits", "ssl4"] if self.layer4 else None
         self._lock = threading.Lock()
         self.version = "w2v2-aasist-asvspoof2019-LA"
 
-    def score(self, wav: np.ndarray) -> float:
+    def analyse(self, wav: np.ndarray) -> tuple[float, np.ndarray | None]:
+        """The anti-spoof score and, with the layer-4 graph, the replay detector's input (else None)."""
+        from amfa.factors.voice.replay import layer4_mean
         x = pad_waveform(pad_input(wav))[None, :].astype(np.float32)
         with self._lock:
-            spoof, bona = self.sess.run(None, {"wav": x})[0][0]
-        return float(bona - spoof)
+            out = self.sess.run(self._outputs, {"wav": x})
+        spoof, bona = out[0][0]
+        return float(bona - spoof), (layer4_mean(out[1]) if self.layer4 else None)
+
+    def score(self, wav: np.ndarray) -> float:
+        return self.analyse(wav)[0]
 
 
 class EcapaSpeaker:
@@ -142,12 +155,29 @@ def speaker() -> EcapaSpeaker:
     return EcapaSpeaker()
 
 
+def replay_head():
+    """The replay detector, or None when its weights are not installed (it then decides nothing)."""
+    from amfa.factors.voice import replay
+    return replay.head()
+
+
 def spoof_check(wav: np.ndarray) -> dict:
-    """The anti-spoof check on one recording: a spoof if the anti-spoof model scores it at or below PAD_THRESHOLD."""
+    """Both anti-spoof checks on one recording, from one pass of W2V2-AASIST. It is a spoof if W2V2-AASIST hears synthetic
+    speech (score at or below PAD_THRESHOLD) or the replay detector, reading the same model's layer 4, hears a loudspeaker
+    (score at or below its threshold). Measured 2026-12-19, by detectors never trained on the clips judged: 17.4% of
+    ASVspoof 2017 replays accepted (19.3% from unheard loudspeakers), 10.0% of Svarah and 0% of NISP real voices refused;
+    on our phone 0 of 44 replays and 0 of 15 text-to-speech playbacks accepted, 0 of 44 live recordings refused."""
     p = pad()
-    score = p.score(wav)
+    score, emb = p.analyse(wav) if hasattr(p, "analyse") else (p.score(wav), None)
+    head = replay_head() if emb is not None else None
+    replay = head.score(emb) if head is not None else None
     synthetic = score <= PAD_THRESHOLD
-    return {"score": score, "spoof": synthetic, "why": "SYNTHETIC" if synthetic else None, "model": p.version}
+    replayed = replay is not None and replay <= head.threshold
+    return {"score": score, "spoof": synthetic or replayed,
+            "why": "SYNTHETIC" if synthetic else "REPLAYED" if replayed else None,
+            "replayScore": None if replay is None else round(replay, 4),
+            "replayThreshold": None if head is None else round(head.threshold, 4),
+            "model": p.version + (f" + {head.version}" if head is not None else "")}
 
 
 # The spoken-phrase check. "enforce" (default): a check whose words were not spoken fails, so a recording of anything else,

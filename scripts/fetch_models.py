@@ -56,6 +56,14 @@ def main() -> int:
         if dest.exists() and sha(dest) == pin.sha256:
             print(f"ok       {pin.path}")
             continue
+        if not a.verify and pin.source.startswith("derived: scripts/voice_pad_layer4.py"):
+            print(f"building {pin.path}")
+            sys.path.insert(0, str(ROOT / "scripts"))
+            import voice_pad_layer4
+            built = voice_pad_layer4.build(models)
+            if sha(built) != pin.sha256:
+                sys.exit(f"REFUSED {pin.path}: the built graph does not match its pin (onnx version?)")
+            continue
         if a.verify or not pin.source.startswith("https://"):
             print(f"MISSING  {pin.path}  ({pin.source})" if not dest.exists() else f"MISMATCH {pin.path}")
             bad += 1

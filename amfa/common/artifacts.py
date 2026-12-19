@@ -64,6 +64,10 @@ PINS: tuple[Pin, ...] = (
         "837169def567cd68d94f7b5a6bd7ef55a7b64ea9cec61364944bcb66521e92d3",
         "https://huggingface.co/SpeechAntiSpoofingBenchmarks/W2V2-AASIST (rev 28cd1839), ONNX export of "
         "TakHemlata/SSL_Anti-spoofing LA_model.pth", "MIT", "voice PAD (wav2vec 2.0 XLS-R 300M + AASIST)"),
+    Pin("voice/w2v2_aasist/w2v2-aasist-l4.onnx",
+        "39def1727f9b13cc003a24e8cdd4bbbdf8f941cf8388e1c215d81fd5dbf99354",
+        "derived: scripts/voice_pad_layer4.py adds the XLS-R layer-4 output to voice/w2v2_aasist/w2v2-aasist.onnx "
+        "(onnx 1.24, same weights)", "MIT", "voice PAD + replay detector input (layer 4)"),
 )
 
 ECAPA_REPO = "speechbrain/spkrec-ecapa-voxceleb"

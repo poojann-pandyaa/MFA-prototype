@@ -118,6 +118,10 @@ def _pad_verdict(check: dict) -> str:
     return "SPOOF" if check["spoof"] else "BONAFIDE"
 
 
+def _anti_spoof(check: dict) -> dict:
+    """What the decision rested on, for the record: which check, if any, called it a spoof, and the replay detector's score."""
+    return {k: check[k] for k in ("why", "replayScore", "replayThreshold")}
+
 
 @app.post("/factor/verify", response_model=FactorResult, dependencies=[Depends(internal_auth)])
 def verify(req: VerifyRequest) -> FactorResult:
@@ -154,7 +158,7 @@ def verify(req: VerifyRequest) -> FactorResult:
                     model=check["model"], mode=req.padMode)
     common = dict(livenessPassed=None if shadow else bonafide, livenessScore=round(pad_score, 4), pad=pad)
     if not bonafide and req.padMode is PadMode.TERMINAL:
-        return result(SPOOF_DETECTED, "PRESENTATION_ATTACK_DETECTED", **common)
+        return result(SPOOF_DETECTED, "PRESENTATION_ATTACK_DETECTED", detail={"antiSpoof": _anti_spoof(check)}, **common)
 
     prompt_result = None
     prompt = str(req.challenge.get("prompt", ""))
@@ -162,7 +166,8 @@ def verify(req: VerifyRequest) -> FactorResult:
         prompt_result = vm.asr().check(wav, prompt)
         prompt_result["mode"] = vm.PROMPT_CHECK
         if not prompt_result["spoken"] and vm.PROMPT_CHECK == "enforce":
-            return result(FAILED, "PROMPT_NOT_SPOKEN", detail={"quality": q, "prompt": prompt_result}, **common)
+            return result(FAILED, "PROMPT_NOT_SPOKEN", detail={"quality": q, "prompt": prompt_result,
+                                                                "antiSpoof": _anti_spoof(check)}, **common)
 
     emb = vm.speaker().embed(wav)
     hit = guard.check(req.tenantId, req.userId, "-", emb)
@@ -171,7 +176,7 @@ def verify(req: VerifyRequest) -> FactorResult:
     guard.remember(req.tenantId, req.userId, digest, emb)
 
     score = float(np.asarray(template["voiceprint"], dtype=np.float32) @ emb)
-    detail = {"quality": q}
+    detail = {"quality": q, "antiSpoof": _anti_spoof(check)}
     if prompt_result is not None:
         detail["prompt"] = prompt_result
     if score < vm.MATCH_THRESHOLD:
@@ -214,7 +219,7 @@ def identify_voice(req: IdentifyRequest) -> dict:
     check = vm.spoof_check(wav)
     bonafide = vm.PAD_MODE == "shadow" or not check["spoof"]
     pad = {"verdict": _pad_verdict(check), "score": round(check["score"], 4),
-           "threshold": round(vm.PAD_THRESHOLD, 4), "mode": req.padMode.value}
+           "threshold": round(vm.PAD_THRESHOLD, 4), "mode": req.padMode.value, **_anti_spoof(check)}
     if not bonafide and req.padMode is PadMode.TERMINAL:
         return out("REJECTED_SPOOF", "PRESENTATION_ATTACK_DETECTED", pad=pad)
 
@@ -245,4 +250,5 @@ def health() -> dict:
             "models": pins, "matchThreshold": vm.MATCH_THRESHOLD, "padThreshold": vm.PAD_THRESHOLD,
             "identThreshold": vm.IDENT_THRESHOLD, "identMargin": vm.IDENT_MARGIN,
             "padDefaultMode": "terminal", "padMode": vm.PAD_MODE, "padModel": vm.PAD_MODEL,
-            "promptCheck": vm.PROMPT_CHECK, "store": store.ping()}
+            "replayDetector": (vm.replay_head().version if vm.replay_head() is not None
+                               and getattr(vm.pad(), "layer4", False) else None), "promptCheck": vm.PROMPT_CHECK, "store": store.ping()}
