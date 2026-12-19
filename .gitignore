@@ -1,43 +1,55 @@
-# Byte-compiled
+.env
+deploy/.env
+deploy/demo-bank.env
+/data/
+*.db
+*.db-wal
+*.db-shm
+dev-secrets.json
+
+models/llm/
+models/voice/
+models/ueba/
+models/face/face_detection_yunet_2023mar.onnx
+models/face/face_recognition_sface_2021dec.onnx
+amfa/factors/ueba/ARTIFACTS.sha256
+
+.venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+models/risk/
 
-# Virtual Environments
-.venv/
+# macOS
+.DS_Store
+deploy/caddy-root.crt
+deploy/.env.test
+deploy/demo-bank.test.env
+deploy/caddy-root.test.crt
+deploy/.last-good-*
+
+# From voice-auth
 venv/
 env/
 ENV/
-
-# Model Caches
 .cache/
 cache/
 huggingface/
 speechbrain/
 pretrained_models/
-
-# IDE & OS
 .vscode/
 .idea/
-.DS_Store
 Thumbs.db
-
-# Model Weights (NEVER COMMIT)
 *.pth
 *.pt
 *.ckpt
-*.onnx
 *.bin
-
-# Biometric Audio Data (STRICT PRIVACY)
 *.wav
 *.m4a
 *.flac
 *.mp3
 *.aac
 *.ogg
-data/
-
-# Logs & Temp
 *.log
 temp/
 tmp/
