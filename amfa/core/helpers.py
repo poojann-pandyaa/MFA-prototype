@@ -95,7 +95,7 @@ def redeem(s, customer: db.Customer, policy: TenantPolicy, code: str, device_key
     row.device_key, row.invite_hash, row.invite_expires = device_key, None, 0.0
     row.active_from = now + fh.coolingOffHours * 3600
     s.flush()
-    return view(s, customer.id, policy, now)
+    return {"helperId": row.id, **view(s, customer.id, policy, now)}
 
 
 def remove(s, customer_id: str, helper_id: str, policy: TenantPolicy, now: float) -> dict:
