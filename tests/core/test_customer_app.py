@@ -1079,6 +1079,55 @@ def test_a_payment_from_a_helper_phone_is_read_as_a_known_helper_by_the_risk_mod
     assert stranger.features["helper_device"] == 0 and not stranger.ctx.device.deviceKnown
 
 
+
+# ---- finding 16 (Dec 2026 phone tests): the helper's phone was ACTIVE but every payment from it got "verify this device" ----
+
+def _redeemed(stack, app):
+    code = _add_helper(stack, app)["helperCode"]
+    out = app.post("/api/helpers/redeem", json={"code": code, "deviceId": HELPER_DEVICE})
+    out.raise_for_status()
+    return out.json()["helpers"][-1]["id"]
+
+
+def _me(app, device):
+    return app.get("/api/me", params={"deviceId": device}).json()
+
+
+def test_an_active_helper_phone_can_pay_but_not_change_the_account(stack, app, helpers_on):
+    hid = _redeemed(stack, app)
+    assert stack.bank.CUSTOMERS[app.user]["helperPhones"] == {HELPER_DEVICE: hid}
+    me = _me(app, HELPER_DEVICE)
+    assert me["deviceTrusted"] is True and me["helperPhone"] is True           # the app opens home, not "verify this phone"
+    assert _me(app, PHONE_DEVICE)["helperPhone"] is False
+    paid = act(app, "transfer", device=HELPER_DEVICE, payeeRef="BEN-42", amountRupees=500)
+    assert paid.status_code == 201, paid.text
+    verify(stack, paid.json()["challengeUrl"])                                  # AMFA still runs its checks
+    assert app.post(f"/api/actions/{paid.json()['action']['id']}/complete").json()["action"]["status"] == "DONE"
+    limit = act(app, "limit", device=HELPER_DEVICE, limitRupees=200_000)
+    assert limit.status_code == 403 and "helper" in limit.json()["detail"]
+    stranger = act(app, "transfer", device="stranger-phone-cccccccccccccc", payeeRef="BEN-42", amountRupees=500)
+    assert stranger.status_code == 403 and "verify this device" in stranger.json()["detail"]
+
+
+def test_a_helper_phone_pays_only_after_the_cooling_off_and_never_after_it_is_removed(stack, app):
+    _helpers_policy(stack, enabled=True, coolingOffHours=24, maxHelpers=2)
+    try:
+        hid = _redeemed(stack, app)
+        waiting = act(app, "transfer", device=HELPER_DEVICE, payeeRef="BEN-42", amountRupees=500)
+        assert waiting.status_code == 403 and "waiting period" in waiting.json()["detail"]
+        assert _me(app, HELPER_DEVICE)["deviceTrusted"] is False
+        with db.session() as s:
+            s.get(db.TrustedHelper, hid).active_from = time.time() - 1
+        assert act(app, "transfer", device=HELPER_DEVICE, payeeRef="BEN-42", amountRupees=500).status_code == 201
+        app.delete(f"/api/helpers/{hid}").raise_for_status()
+        assert stack.bank.CUSTOMERS[app.user].get("helperPhones") == {}
+        gone = act(app, "transfer", device=HELPER_DEVICE, payeeRef="BEN-42", amountRupees=500)
+        assert gone.status_code == 403 and "verify this device" in gone.json()["detail"]
+        assert _me(app, HELPER_DEVICE)["deviceTrusted"] is False
+    finally:
+        _helpers_policy(stack, enabled=False)
+
+
 # ---- the learning phase: a new customer confirms payments with the phone's own fingerprint or screen lock ----------
 
 SCORE = {"now": 0.02}

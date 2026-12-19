@@ -246,12 +246,14 @@ def me(request: Request, deviceId: str = ""):
         enrolled = AMFA.request("GET", f"/v1/users/{c['amfaUser']}")["enrollment"]
         learning = AMFA.request("GET", f"/v1/users/{c['amfaUser']}/phase")
         profile = AMFA.request("GET", f"/v1/users/{c['amfaUser']}/profile")
+    helper_phone = deviceId not in c["devices"] and _helper_state(c, deviceId, helpers) == "ACTIVE"
     return {"name": c["name"], "ref": c["ref"], "balance": c["balance"], "enrolled": enrolled,
             "protection": protection(enrolled or {}, code_label(c)), "frozen": c.get("frozen", False),
             "codeTo": code_to(c),
             "dailyLimit": c["dailyLimit"], "sentToday": sent_today(c), "noCheck": c.get("noCheck"), "learning": learning, "profile": profile, "helpers": helpers,
             "phone": _mask(c["phone"]), "email": _mask(c["email"]),
-            "deviceTrusted": deviceId in c["devices"], "devices": len(c["devices"]), "demoTools": DEMO_TOOLS,
+            "deviceTrusted": deviceId in c["devices"] or helper_phone, "helperPhone": helper_phone,
+            "devices": len(c["devices"]), "demoTools": DEMO_TOOLS,
             "payees": [{"ref": k, "display": p["display"], "initials": initials(p["display"]),
                         "riskFlag": p.get("riskFlag", False)} for k, p in c["payees"].items()],
             "recentPayees": recent_payees(c),
@@ -288,6 +290,24 @@ def enrol(request: Request, body: Optional[Enrol] = None):
 
 
 # ---------- optional family helpers ----------
+# A redeemed helper phone is signed in as the customer but is not one of their own verified devices. AMFA trusts it once the
+# cooling-off is over (the risk model reads it as a helper's phone); the bank lets it make payments, and only payments, while AMFA
+# lists it as ACTIVE. Removing the helper takes that away at once.
+HELPER_KINDS = {"transfer", "bill"}
+
+
+def _helper_state(c: dict, device_id: str, helpers: Optional[dict] = None) -> Optional[str]:
+    """ACTIVE, WAITING or None: this phone's state as the customer's family helper, as AMFA has it now."""
+    hid = (c.get("helperPhones") or {}).get(device_id)
+    if not hid or not c.get("amfaUser"):
+        return None
+    if helpers is None:
+        try:
+            helpers = AMFA.request("GET", f"/v1/users/{c['amfaUser']}/helpers")
+        except AmfaError:
+            return None
+    return next((h["state"] for h in (helpers or {}).get("helpers", []) if h.get("id") == hid), None)
+
 
 class Redeem(BaseModel):
     code: str = Field(pattern=r"^\d{8}$")
@@ -299,17 +319,26 @@ def redeem_helper(body: Redeem, request: Request):
     """Run on the family member's phone, signed in as the customer: the code shown on the customer's own phone makes this phone a helper."""
     c = customer(request)
     try:
-        return AMFA.request("POST", f"/v1/users/{_amfa_user(c)}/helpers/redeem", {"code": body.code, "deviceId": body.deviceId})
+        out = AMFA.request("POST", f"/v1/users/{_amfa_user(c)}/helpers/redeem", {"code": body.code, "deviceId": body.deviceId})
     except AmfaError as e:
         raise HTTPException(409 if e.code != "INVITE_INVALID" else 404,
                             "that code is wrong or has expired" if e.code == "INVITE_INVALID" else "could not add this phone") from None
+    if out.get("helperId"):
+        with _lock:
+            c.setdefault("helperPhones", {})[body.deviceId] = out.pop("helperId")
+            _save()
+    return out
 
 
 @app.delete("/api/helpers/{helper_id}")
 def remove_helper(helper_id: str, request: Request):
     """Removing a helper only lowers trust, so being signed in is enough."""
     c = customer(request)
-    return AMFA.request("DELETE", f"/v1/users/{_amfa_user(c)}/helpers/{helper_id}")
+    out = AMFA.request("DELETE", f"/v1/users/{_amfa_user(c)}/helpers/{helper_id}")
+    with _lock:
+        c["helperPhones"] = {d: h for d, h in (c.get("helperPhones") or {}).items() if h != helper_id}
+        _save()
+    return out
 
 
 # ---------- what the customer chooses to tell us at sign-up ----------
@@ -661,7 +690,13 @@ def _start(k: Kind, kind: str, username: str, body: Device, request: Request) ->
     if not c["amfaUser"]:
         raise HTTPException(409, "set up secure approvals first")
     if k.needs_trusted_device and body.deviceId not in c["devices"]:
-        raise HTTPException(403, "verify this device before using it for banking")
+        state = _helper_state(c, body.deviceId)
+        if state == "ACTIVE" and kind not in HELPER_KINDS:
+            raise HTTPException(403, "a family helper's phone can make payments only; use your own phone for this")
+        if state == "WAITING":
+            raise HTTPException(403, "this phone becomes a family helper after the waiting period; try again later")
+        if state != "ACTIVE":
+            raise HTTPException(403, "verify this device before using it for banking")
 
     with _lock:
         a = {"id": f"ACT{uuid.uuid4().hex[:12].upper()}", "kind": kind, "status": "AWAITING_VERIFICATION",
