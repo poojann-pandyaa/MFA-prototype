@@ -14,14 +14,20 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 
-PAD_THRESHOLD = float(os.getenv("AMFA_VOICE_PAD_THRESHOLD", "-0.6931471805599453"))
-# AMFA_VOICE_PAD: "shadow" (default) scores every recording with the anti-spoof model and reports the score, but the verdict
-# never warns, rejects or counts toward the session's spoof warnings; "on" lets it decide (advisory or terminal, per bank).
-# Why shadow: on 2026-11-18 it scored every real voice it heard as fake: 9 of 9 recordings from 3 people on a phone (setups and
-# checks) at -11.5 to -11.98 against a line of -0.69, so it told real from fake no better than a constant, and its warning, added
-# to any other, blocked real customers (REPEATED_PAD_ADVISORIES). Back to "on" once it separates real phone recordings from
-# replays on this pipeline's own audio.
-PAD_MODE = "on" if os.getenv("AMFA_VOICE_PAD", "shadow").strip().lower() == "on" else "shadow"
+# The anti-spoof model. "w2v2-aasist" (default): wav2vec 2.0 XLS-R 300M + AASIST (Tak et al., Odyssey 2022, MIT), trained on
+# ASVspoof 2019 LA with RawBoost; EER 11.2% on the In-the-Wild deepfake set where RawNet2-style models do far worse.
+# "rawnet2": the ASVspoof 2021 DF baseline it replaces. Measured 2026-12-16 on the same audio (73 real recordings through a
+# simulated phone microphone against 236 text-to-speech and loudspeaker replays): EER 8.4% for w2v2-aasist, 31.7% for
+# rawnet2. Before that, rawnet2 scored 9 of 9 real phone recordings as fake (2026-11-18), which is why it was in shadow.
+PAD_MODEL = (os.getenv("AMFA_VOICE_PAD_MODEL", "w2v2-aasist") or "w2v2-aasist").strip().lower()
+# Scores are the bona fide logit minus the spoof logit for w2v2-aasist, the bona fide log-probability for rawnet2; above the
+# threshold is a live voice. The w2v2-aasist line, measured 2026-12-18 on real phone recordings (3 speakers, 44 clips) and 300
+# Svarah voices: at -11.5 it refused none of the 44 and 2.3% of Svarah; at -9.5 (the first guess) it refused 14% of the 44.
+_PAD_DEFAULT_THRESHOLD = {"w2v2-aasist": "-11.5", "rawnet2": "-0.6931471805599453"}
+PAD_THRESHOLD = float(os.getenv("AMFA_VOICE_PAD_THRESHOLD", _PAD_DEFAULT_THRESHOLD.get(PAD_MODEL, "-9.5")))
+# AMFA_VOICE_PAD: "on" (default) lets the anti-spoof verdict decide (advisory or terminal, per bank). "shadow" scores and
+# reports every recording but never warns or rejects on it: for measuring a new model before trusting it.
+PAD_MODE = "shadow" if os.getenv("AMFA_VOICE_PAD", "on").strip().lower() == "shadow" else "on"
 MATCH_THRESHOLD = max(float(os.getenv("AMFA_VOICE_MATCH_THRESHOLD", "0.25")), 0.20)
 IDENT_THRESHOLD = max(float(os.getenv("AMFA_VOICE_IDENT_THRESHOLD", "0.30")), MATCH_THRESHOLD)
 IDENT_MARGIN = max(float(os.getenv("AMFA_VOICE_IDENT_MARGIN", "0.05")), 0.0)
@@ -84,6 +90,25 @@ class RawNet2PAD:
         return float(out[0, 1].item())
 
 
+class W2V2AasistPAD:
+    """wav2vec 2.0 XLS-R + AASIST as an ONNX graph (no fairseq needed): 64,600 samples in, [spoof, bona fide] logits out."""
+
+    def __init__(self) -> None:
+        import onnxruntime as ort
+        path = artifacts.verified("voice/w2v2_aasist/w2v2-aasist.onnx")
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = int(os.getenv("AMFA_TORCH_THREADS", "2"))
+        self.sess = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
+        self._lock = threading.Lock()
+        self.version = "w2v2-aasist-asvspoof2019-LA"
+
+    def score(self, wav: np.ndarray) -> float:
+        x = pad_waveform(pad_input(wav))[None, :].astype(np.float32)
+        with self._lock:
+            spoof, bona = self.sess.run(None, {"wav": x})[0][0]
+        return float(bona - spoof)
+
+
 class EcapaSpeaker:
     def __init__(self) -> None:
         torch = _torch()
@@ -108,8 +133,8 @@ class EcapaSpeaker:
 
 
 @lru_cache(maxsize=1)
-def pad() -> RawNet2PAD:
-    return RawNet2PAD()
+def pad() -> W2V2AasistPAD | RawNet2PAD:
+    return RawNet2PAD() if PAD_MODEL == "rawnet2" else W2V2AasistPAD()
 
 
 @lru_cache(maxsize=1)

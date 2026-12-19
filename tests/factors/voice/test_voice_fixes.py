@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from amfa.common import artifacts
 from amfa.common.contract import PadMode
 from amfa.common.media import audio_quality, speech_seconds
 from amfa.factors.base import internal_auth
@@ -158,6 +159,14 @@ def setup(client, tenant, codes=("1.01", "1.02", "1.03")):
     return client.post("/factor/enroll", json=body).json()
 
 
+def test_a_live_voice_saying_the_prompt_passes(env):
+    client, pad, asr, _ = env
+    enrol("tn_f1", {"cu_1": 1})
+    pad.score_value = vm.PAD_THRESHOLD + 3
+    r = check(client, "tn_f1", 1.0)
+    assert r["status"] == "PASSED" and r["failureReason"] is None and r["pad"]["verdict"] == "BONAFIDE"
+
+
 def test_a_recording_of_other_words_fails_even_in_the_owners_voice(env):
     """P12: the owner's own voice, the wrong words, ₹5,000 sent. Now the check fails."""
     client, pad, asr, _ = env
@@ -165,6 +174,15 @@ def test_a_recording_of_other_words_fails_even_in_the_owners_voice(env):
     asr.spoken = False
     r = check(client, "tn_f2", 1.0)
     assert r["status"] == "FAILED" and r["failureReason"] == "PROMPT_NOT_SPOKEN"
+
+
+def test_a_spoof_is_refused_outright(env):
+    client, pad, asr, _ = env
+    enrol("tn_f3", {"cu_1": 1})
+    pad.score_value = vm.PAD_THRESHOLD - 2
+    r = check(client, "tn_f3", 1.0)
+    assert r["status"] == "SPOOF_DETECTED" and r["failureReason"] == "PRESENTATION_ATTACK_DETECTED"
+    assert r["livenessPassed"] is False and r["pad"]["verdict"] == "SPOOF"
 
 
 def test_a_silent_check_fails(env):
@@ -196,3 +214,10 @@ def test_setup_from_three_live_readings_works(env):
     pad.score_value = vm.PAD_THRESHOLD + 3
     r = setup(client, "tn_f8")
     assert r["enrolled"] is True and len(r["quality"]["sentenceRecall"]) == 3
+
+
+# ---- defaults and the model file ----------------------------------------------------------------------------------------------
+
+def test_the_anti_spoof_model_file_is_pinned_with_its_licence():
+    pin = next(p for p in artifacts.PINS if p.path == "voice/w2v2_aasist/w2v2-aasist.onnx")
+    assert len(pin.sha256) == 64 and pin.license == "MIT"

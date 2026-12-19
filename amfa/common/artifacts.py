@@ -59,7 +59,11 @@ PINS: tuple[Pin, ...] = (
     Pin("voice/pre_trained_DF_RawNet2.pth",
         "52d8ad5f524a0f600c7c876d7a157a8f06c44a03504d0b2795c852f5e42c9127",
         "https://www.asvspoof.org/asvspoof2021/pre_trained_DF_RawNet2.zip",
-        "ASVspoof 2021 baseline (research release)", "voice PAD"),
+        "ASVspoof 2021 baseline (research release)", "voice PAD (old; AMFA_VOICE_PAD_MODEL=rawnet2)"),
+    Pin("voice/w2v2_aasist/w2v2-aasist.onnx",
+        "837169def567cd68d94f7b5a6bd7ef55a7b64ea9cec61364944bcb66521e92d3",
+        "https://huggingface.co/SpeechAntiSpoofingBenchmarks/W2V2-AASIST (rev 28cd1839), ONNX export of "
+        "TakHemlata/SSL_Anti-spoofing LA_model.pth", "MIT", "voice PAD (wav2vec 2.0 XLS-R 300M + AASIST)"),
 )
 
 ECAPA_REPO = "speechbrain/spkrec-ecapa-voxceleb"

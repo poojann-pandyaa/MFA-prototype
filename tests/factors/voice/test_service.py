@@ -121,9 +121,14 @@ def test_the_ident_threshold_is_never_below_the_verification_threshold():
     assert vm.IDENT_THRESHOLD >= vm.MATCH_THRESHOLD and vm.IDENT_MARGIN >= 0
 
 
-# ---- the anti-spoof model in shadow (AMFA_VOICE_PAD, default) -------------------------------------------------------------
-# the score every real voice got on 2026-11-18 (9 of 9 phone recordings, 3 people): far below the line, i.e. "fake"
+# ---- the anti-spoof model in shadow (AMFA_VOICE_PAD=shadow, for measuring a model before trusting it) ---------------------
+# the score every real voice got from rawnet2 on 2026-11-18 (9 of 9 phone recordings, 3 people): below the line, i.e. "fake"
 MEASURED_REAL_VOICE = -11.97
+
+
+@pytest.fixture
+def shadow(monkeypatch):
+    monkeypatch.setattr(vm, "PAD_MODE", "shadow")
 
 
 def check(client, tenant, user, code):
@@ -132,11 +137,11 @@ def check(client, tenant, user, code):
     return client.post("/factor/verify", json=body).json()
 
 
-def test_the_anti_spoof_model_is_in_shadow_by_default():
-    assert vm.PAD_MODE == "shadow"
+def test_the_anti_spoof_model_decides_by_default_and_is_w2v2_aasist():
+    assert vm.PAD_MODE == "on" and vm.PAD_MODEL == "w2v2-aasist"
 
 
-def test_in_shadow_a_real_voice_it_calls_fake_passes_without_a_warning_and_its_score_is_kept(env):
+def test_in_shadow_a_real_voice_it_calls_fake_passes_without_a_warning_and_its_score_is_kept(env, shadow):
     client, pad = env
     enrol("tn_v1", {"cu_1": 1})
     pad.score_value = MEASURED_REAL_VOICE
@@ -146,7 +151,7 @@ def test_in_shadow_a_real_voice_it_calls_fake_passes_without_a_warning_and_its_s
     assert r["livenessPassed"] is None and r["livenessScore"] == MEASURED_REAL_VOICE
 
 
-def test_in_shadow_a_terminal_bank_does_not_reject_on_it_either(env):
+def test_in_shadow_a_terminal_bank_does_not_reject_on_it_either(env, shadow):
     client, pad = env
     enrol("tn_v2", {"cu_1": 1})
     pad.score_value = MEASURED_REAL_VOICE
@@ -172,7 +177,7 @@ def test_switched_on_it_warns_again(env, monkeypatch):
     assert r["pad"]["verdict"] == "SPOOF" and r["livenessPassed"] is False
 
 
-def test_in_shadow_identification_is_not_rejected_on_it(env):
+def test_in_shadow_identification_is_not_rejected_on_it(env, shadow):
     client, pad = env
     enrol("tn_v5", {"cu_1": 1})
     pad.score_value = MEASURED_REAL_VOICE
