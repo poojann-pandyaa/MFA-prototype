@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from amfa.common import artifacts
 from amfa.common.contract import PadMode
 from amfa.common.media import audio_quality, speech_seconds
+from amfa.engine.policy import TenantPolicy
 from amfa.factors.base import internal_auth
 from amfa.factors.voice import models as vm
 from amfa.factors.voice import service
@@ -224,6 +225,10 @@ def test_setup_from_three_live_readings_works(env):
 
 
 # ---- defaults and the model file ----------------------------------------------------------------------------------------------
+
+def test_banks_refuse_voice_spoofs_by_default():
+    assert TenantPolicy.model_fields["padModes"].default_factory()["VOICE"] == "terminal"
+
 
 def test_the_anti_spoof_model_file_is_pinned_with_its_licence():
     pin = next(p for p in artifacts.PINS if p.path == "voice/w2v2_aasist/w2v2-aasist.onnx")
