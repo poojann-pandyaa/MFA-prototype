@@ -113,6 +113,21 @@ def main() -> int:
                 member = f"{Path(artifacts.ASR_DIR).name}/{name}"
                 place(asr / name, z.read(member), digest)
 
+    asr_in = models / artifacts.ASR_IN_DIR
+    if all((asr_in / n).exists() and sha(asr_in / n) == d for n, d in artifacts.ASR_IN_PINS.items()):
+        print(f"ok       {artifacts.ASR_IN_DIR}/ ({len(artifacts.ASR_IN_PINS)} files)")
+    elif a.verify:
+        print(f"MISSING  {artifacts.ASR_IN_DIR}/")
+        bad += 1
+    else:
+        print(f"fetching {artifacts.ASR_IN_DIR}/")
+        data = download(artifacts.ASR_IN_ZIP_URL)
+        if hashlib.sha256(data).hexdigest() != artifacts.ASR_IN_ZIP_SHA256:
+            sys.exit("REFUSED Indian-English speech-recognition model archive: sha256 mismatch")
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for name, digest in artifacts.ASR_IN_PINS.items():
+                place(asr_in / name, z.read(f"{Path(artifacts.ASR_IN_DIR).name}/{name}"), digest)
+
     if not a.no_llm:
         rel, url, digest = LLM
         dest = models / rel
