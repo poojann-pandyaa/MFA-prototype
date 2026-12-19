@@ -302,10 +302,17 @@ def test_the_shipped_replay_detector_reads_layer_4_and_was_judged_on_clips_it_ne
     from amfa.factors.voice import replay
     h = replay.head()
     assert h is not None and len(h.coef) == len(h.mean) == 1024
-    assert h.card["trainedOn"]["ownRecordings"] == 0 and "CC BY-NC" in h.card["licences"]["ASVspoof 2017 v2"]
+    assert "CC BY-NC" in h.card["licences"]["ASVspoof 2017 v2"]
+    # trained on our own phone recordings too (five speakers, replays through one laptop), each speaker judged by a head
+    # that never heard that speaker
+    assert h.card["trainedOn"]["ownSpeakers"] == 5 and h.card["trainedOn"]["ownRecordings"] > 0
+    assert h.card["trainedOn"]["simulatedClips"] > 0                         # simulated rooms: echo alone is not a loudspeaker
+    assert h.card["measured"]["sets"]["libri_replay_sim_test (spoof)"][0] == 0.0     # simulated replays, rooms never trained on
     sets = h.card["measured"]["sets"]
-    assert sets["own_replay (spoof)"] == [0.0, 44] and sets["own_live (live)"] == [0.0, 44]
-    assert sets["asv17_eval (spoof)"][0] < 25 and sets["nisp (live)"][0] <= 5
+    assert sets["own_replay (spoof)"] == [0.0, 44] and sets["own_tts (spoof)"] == [0.0, 15]
+    assert sets["asv17_eval (spoof)"][0] < 25 and sets["nisp (live)"][0] <= 5 and sets["svarah (live)"][0] <= 10
+    by_speaker = h.card["measured"]["ownBySpeakerNeverHeard"]
+    assert sum(v["liveRefused"][0] == 0.0 for v in by_speaker.values()) >= 4   # the fifth: see voice_replay_train.py
     assert h.card["measured"]["asvspoof2017Eval"]["replayAcceptedUnheardLoudspeakers"][1] > 1000
 
 

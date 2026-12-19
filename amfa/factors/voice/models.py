@@ -170,9 +170,14 @@ def replay_head():
 def spoof_check(wav: np.ndarray) -> dict:
     """Both anti-spoof checks on one recording, from one pass of W2V2-AASIST. It is a spoof if W2V2-AASIST hears synthetic
     speech (score at or below PAD_THRESHOLD) or the replay detector, reading the same model's layer 4, hears a loudspeaker
-    (score at or below its threshold). Measured 2026-12-19, by detectors never trained on the clips judged: 17.4% of
-    ASVspoof 2017 replays accepted (19.3% from unheard loudspeakers), 10.0% of Svarah and 0% of NISP real voices refused;
-    on our phone 0 of 44 replays and 0 of 15 text-to-speech playbacks accepted, 0 of 44 live recordings refused."""
+    (score at or below its threshold). The detector also learned from our own phone recordings of five speakers and from
+    simulated live and replayed voices in simulated rooms (scripts/voice_replay_train.py, voice_replay_augment.py), so that
+    room echo alone does not read as a loudspeaker. Measured 2026-12-19, by detectors never trained on the clips judged:
+    16.2% of ASVspoof 2017 replays accepted (17.6% from unheard loudspeakers); 10.0% of Svarah, 0% of NISP and 11.5% of
+    ASVspoof's real voices refused; on our phone, each speaker judged by a detector that never heard that speaker, 0 of 44
+    replays (all through one laptop) and 0 of 15 text-to-speech playbacks accepted, 0 of 58 live recordings of four speakers
+    refused but 11 of 15 of a fifth's (her own phone, held close, in an echoey room); in rooms never trained on, 0 of 73
+    simulated replays accepted. A replay-only verdict gets a retry and then another check, never a lock (core/orchestrator)."""
     p = pad()
     score, emb = p.analyse(wav) if hasattr(p, "analyse") else (p.score(wav), None)
     head = replay_head() if emb is not None else None
