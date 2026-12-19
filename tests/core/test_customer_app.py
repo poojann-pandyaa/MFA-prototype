@@ -1487,3 +1487,68 @@ def test_a_bank_that_has_not_turned_it_on_refuses_it(stack, app):
 def test_too_many_extras_are_refused(stack, app, ladder_on):
     r = app.put("/api/check-ladder", json={"extras": {"LOW": ["FACE"], "MEDIUM": ["VOICE"], "HIGH": ["UEBA"]}})
     assert r.status_code == 422 and "at most 2" in r.json()["detail"]
+
+
+# ---- 2026-12-19: a real voice in an echoey room looked played back (13 of 15 clips); a replay-only verdict now retries, then
+# another check stands in, and never locks the customer. Synthetic speech still does. ------------------------------------------
+
+def _voice_results(monkeypatch, outcomes):
+    """VOICE answers with `outcomes` in turn (then keeps the last): "replay" (the replay detector alone), "synthetic" or
+    "pass"; every other check passes."""
+    seq, last = iter(outcomes), {"o": outcomes[-1]}
+
+    def verify_(factor, **kw):
+        if factor != "VOICE":
+            return FactorResult(factor=factor, status="PASSED", score=0.9, threshold=0.5)
+        last["o"] = next(seq, last["o"])
+        if last["o"] == "pass":
+            return FactorResult(factor=factor, status="PASSED", score=0.8, threshold=0.62)
+        reason = "REPLAY_SUSPECTED" if last["o"] == "replay" else "PRESENTATION_ATTACK_DETECTED"
+        return FactorResult(factor=factor, status="SPOOF_DETECTED", score=0.0, threshold=0.62, failureReason=reason)
+    monkeypatch.setattr(factors, "verify", verify_)
+    from amfa.engine import decide
+    monkeypatch.setattr(decide, "_relieved", lambda r, features, ctx: (r.level, None))   # a known customer: no new-customer cap
+
+
+def _voice_session(stack, app, started):
+    with db.session() as s:
+        txn = _txn(s, started["action"]["id"])
+        sess = s.get(db.AuthSession, txn.session_id)
+        events = [e.kind for e in s.execute(select(db.SecurityEvent).where(db.SecurityEvent.session_id == sess.id)).scalars()]
+        return [dict(i) for i in sess.checklist], events
+
+
+def _voice_payment(stack, app):
+    LEVEL["now"] = "T3"
+    started = act(app, "transfer", payeeRef="BEN-42", amountRupees=LARGE).json()
+    assert "voice check" in started["action"]["checks"], started["action"]["checks"]
+    verify(stack, started["challengeUrl"])
+    return started, app.post(f"/api/actions/{started['action']['id']}/complete").json()["action"]
+
+
+def test_a_voice_heard_as_played_back_once_gets_a_retry_and_can_pass(stack, app, monkeypatch):
+    _voice_results(monkeypatch, ["replay", "pass"])
+    started, done = _voice_payment(stack, app)
+    assert done["status"] == "DONE" and _customer_status(stack, app) == "ACTIVE"
+    checklist, events = _voice_session(stack, app, started)
+    voice = next(i for i in checklist if i["factor"] == "VOICE")
+    assert voice["status"] == "PASSED" and voice["attempts"] == 2 and "VOICE_REPLAY_SUSPECTED" in events
+
+
+def test_a_voice_heard_as_played_back_twice_hands_over_to_another_check_and_never_locks(stack, app, monkeypatch):
+    _voice_results(monkeypatch, ["replay"])
+    started, done = _voice_payment(stack, app)
+    checklist, events = _voice_session(stack, app, started)
+    voice = next(i for i in checklist if i["factor"] == "VOICE")
+    assert voice["status"] == "INSUFFICIENT_DATA" and voice["attempts"] == 2
+    stand_in = [i for i in checklist if i.get("substitutes") == "VOICE"]
+    # another check stood in and passed, so the payment went through; with none, a person reviews it. Never declined or locked
+    assert (stand_in and stand_in[0]["status"] == "PASSED" and done["status"] == "DONE") or done["status"] == "UNDER_REVIEW"
+    assert done["status"] != "DECLINED" and _customer_status(stack, app) == "ACTIVE"
+    assert "PRESENTATION_ATTACK" not in events
+
+
+def test_synthetic_speech_still_locks_the_customer_on_the_third_try(stack, app, monkeypatch):
+    _voice_results(monkeypatch, ["synthetic"])
+    started, done = _voice_payment(stack, app)
+    assert done["status"] == "DECLINED" and _customer_status(stack, app) == "LOCKED"

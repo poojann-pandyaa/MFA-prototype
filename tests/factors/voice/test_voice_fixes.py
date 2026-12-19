@@ -267,7 +267,8 @@ def test_a_voice_played_from_a_loudspeaker_is_refused_and_the_reason_kept(env, m
     pad.score_value = vm.PAD_THRESHOLD + 5                       # W2V2-AASIST hears real speech...
     monkeypatch.setattr(vm, "replay_head", lambda: FakeHead(-1.0))  # ...the replay detector hears a loudspeaker
     r = check(client, "tn_r1", 1.0)
-    assert r["status"] == "SPOOF_DETECTED" and r["failureReason"] == "PRESENTATION_ATTACK_DETECTED"
+    # refused, under its own reason: a real voice in an echoey room can look the same, so the session retries, then substitutes
+    assert r["status"] == "SPOOF_DETECTED" and r["failureReason"] == "REPLAY_SUSPECTED"
     assert r["detail"]["antiSpoof"]["why"] == "REPLAYED" and r["pad"]["model"].endswith("fake-replay")
 
 

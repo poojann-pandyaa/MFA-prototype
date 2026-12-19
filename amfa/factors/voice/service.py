@@ -158,7 +158,11 @@ def verify(req: VerifyRequest) -> FactorResult:
                     model=check["model"], mode=req.padMode)
     common = dict(livenessPassed=None if shadow else bonafide, livenessScore=round(pad_score, 4), pad=pad)
     if not bonafide and req.padMode is PadMode.TERMINAL:
-        return result(SPOOF_DETECTED, "PRESENTATION_ATTACK_DETECTED", detail={"antiSpoof": _anti_spoof(check)}, **common)
+        # The replay detector alone (W2V2-AASIST heard a real voice) can take a real voice in an echoey room for a loudspeaker,
+        # so it gets its own reason: the session offers a retry and then another check, and never counts it towards the spoof
+        # lock (core/orchestrator.py). Synthetic speech stays PRESENTATION_ATTACK_DETECTED.
+        reason = "REPLAY_SUSPECTED" if check["why"] == "REPLAYED" else "PRESENTATION_ATTACK_DETECTED"
+        return result(SPOOF_DETECTED, reason, detail={"antiSpoof": _anti_spoof(check)}, **common)
 
     prompt_result = None
     prompt = str(req.challenge.get("prompt", ""))
