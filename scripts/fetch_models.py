@@ -71,7 +71,8 @@ def main() -> int:
             if sha(built) != pin.sha256:
                 sys.exit(f"REFUSED {pin.path}: the built graph does not match its pin (onnx version?)")
             continue
-        if a.verify or not pin.source.startswith("https://"):
+        if a.verify or not pin.source.startswith("https://") or " " in pin.source.strip():
+            # a source with words in it describes where the file came from (an export, not a download): copy it in by hand
             print(f"MISSING  {pin.path}  ({pin.source})" if not dest.exists() else f"MISMATCH {pin.path}")
             bad += 1
             continue
