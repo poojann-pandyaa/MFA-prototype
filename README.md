@@ -16,6 +16,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements/base.txt
 bash deploy/vm-deploy.sh            # or: bash deploy/vm-deploy.sh your.domain.example
 ```
 
+**Voice models.** `models/voice/w2v2_aasist/w2v2-aasist.onnx` (the anti-spoof graph) is an export, not a download:
+copy it in from a teammate first. Then `bash deploy/ci/fetch-models.sh` (Docker only) builds the replay detector's
+layer-4 graph from it (`w2v2-aasist-l4.onnx`) and fetches the Indian-English recogniser; every file is checked against
+its pin. Without Docker, `pip install onnx==1.24.0` and run `scripts/fetch_models.py` again.
+
 The script generates secrets into `deploy/.env`, builds and starts all services behind
 Caddy (HTTPS via Let's Encrypt), creates the platform admin and a demo bank, and prints:
 
@@ -231,6 +236,26 @@ Design, security and results: [docs/rbi-banded-data-collection.md](docs/rbi-band
   phone is expected instead of strange. Added only against a verified approval with a single-use code and a
   cooling-off; removed at once. [docs/family-helper.md](docs/family-helper.md)
 
+## Voice check
+
+Voice setup and every voice check pass four tests, in this order:
+
+1. **Enough speech.** Silence and noise alone are refused (`NOT_ENOUGH_SPEECH`).
+2. **The right words.** The recogniser (Vosk, with a second Indian-English model) must hear the prompt, digits
+   included (`AMFA_VOICE_PROMPT_CHECK=enforce`). Each setup recording must read one of the setup sentences.
+3. **Not a spoof.** W2V2-AASIST refuses synthetic and converted speech. A replay head on its XLS-R layer 4
+   (`amfa/factors/voice/replay_head.json`) refuses a recording played through a loudspeaker. A replay-only verdict
+   (`REPLAY_SUSPECTED`) asks the customer to hold the phone close and read again once; after that another check stands
+   in, or the payment goes to review. It never counts toward locking the customer out. Other spoofs are refused outright.
+4. **The same person.** ECAPA voiceprint, cosine similarity at least 0.62.
+
+Measured in December 2026 with the real models on five team voices: own voice accepted on 56 of 58 checks, another
+team member's voice on 0 of 60, laptop replays on 0 of 35, three text-to-speech voices on 0 of 15. Known limits: speech
+in the background (TV, other people) and moderate room echo still cause some wrongful refusals of the real customer.
+Retraining: `scripts/voice_pad_calibrate.py` sets the anti-spoof line, `scripts/voice_replay_augment.py` simulates rooms,
+loudspeakers and backgrounds, and `scripts/voice_replay_train.py` trains the replay head. Recordings stay out of git;
+clips are labelled speaker1 to speaker5.
+
 ## Android app
 
 `mfa-android` is a native Kotlin / Jetpack Compose app for the demo bank with the same screens as the web bank plus the
@@ -269,7 +294,11 @@ kept for the bank's `collection.retentionDays` (default 365).
 |---|---|
 | `AMFA_AGENT_BACKEND` | `local` (Qwen2.5-3B on the server, can only add checks), `off` (risk model only) |
 | `AMFA_ADMIN_TOTP` | `required` (password + authenticator), `off` (password only) |
-| `AMFA_VOICE_PROMPT_CHECK` | `advisory`, `enforce`, `off` |
+| `AMFA_VOICE_PROMPT_CHECK` | `enforce` (default: the spoken words must match), `advisory`, `off` |
+| `AMFA_VOICE_PAD` | `on` (default: the anti-spoof verdict decides), `shadow` (scored and logged only) |
+| `AMFA_VOICE_PAD_MODEL` | `w2v2-aasist` (default), `rawnet2` (the older model) |
+| `AMFA_VOICE_PAD_THRESHOLD` | the anti-spoof line (default -11.5 for `w2v2-aasist`) |
+| `AMFA_VOICE_MATCH_THRESHOLD` | the voiceprint line (default 0.62, never below 0.20) |
 | `AMFA_RETENTION_DAYS` | days of transactions kept and read by the risk model (default 90; a model trained on a longer window is refused) |
 | `AMFA_BYPASS_CAPS` | the platform's ceiling for a customer's "no extra checks" limit per currency (default ₹50,000) |
 | `AMFA_BANDS_URL` | where the band service listens (`http://bands:8104` in Docker); unset, the band switch runs inside the core |
