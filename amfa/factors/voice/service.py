@@ -77,6 +77,13 @@ def enroll(req: EnrollRequest) -> EnrollResult:
     if len(set(digests)) != len(digests):
         return EnrollResult(factor=FACTOR, enrolled=False, reason="DUPLICATE_SAMPLES", latencyMs=ms())
 
+    sentences = None
+    if vm.PROMPT_CHECK != "off":
+        sentences = [vm.asr().check_sentence(w) for w, _, _ in decoded]
+        if vm.PROMPT_CHECK == "enforce" and not all(x["spoken"] for x in sentences):
+            return EnrollResult(factor=FACTOR, enrolled=False, reason="SENTENCE_NOT_SPOKEN",
+                                quality={"sentenceRecall": [x["recall"] for x in sentences]}, latencyMs=ms())
+
     embs = [vm.speaker().embed(w) for w, _, _ in decoded]
     pads = [vm.pad().score(w) for w, _, _ in decoded]
     sims = [float(embs[i] @ embs[j]) for i in range(len(embs)) for j in range(i + 1, len(embs))]
@@ -93,7 +100,8 @@ def enroll(req: EnrollRequest) -> EnrollResult:
                         quality={"samples": len(embs), "minPairSimilarity": round(min(sims), 3),
                                  "padScores": [round(p, 3) for p in pads],
                                  "voicedS": [q["voicedS"] for _, _, q in decoded],
-                                 "speechS": [q.get("speechS") for _, _, q in decoded]},
+                                 "speechS": [q.get("speechS") for _, _, q in decoded],
+                                 **({"sentenceRecall": [x["recall"] for x in sentences]} if sentences else {})},
                         latencyMs=ms())
 
 

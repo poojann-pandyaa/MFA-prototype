@@ -125,6 +125,12 @@ PROMPT_CHECK = (os.getenv("AMFA_VOICE_PROMPT_CHECK", "enforce") or "enforce").lo
 # and other speech at most 0.14; 3 of 4 digits also has to be heard, the part an attacker cannot guess.
 PROMPT_MIN_RECALL = float(os.getenv("AMFA_VOICE_PROMPT_MIN_RECALL", "0.7"))
 PROMPT_MIN_DIGITS = float(os.getenv("AMFA_VOICE_PROMPT_MIN_DIGITS", "0.75"))
+# What voice setup asks a customer to read (the app's Setup.SENTENCES and the web setup page's); each recording has to
+# contain one of them.
+ENROL_SENTENCES = ("My voice confirms my identity for my bank.",
+                   "Seven orange rivers flow past the quiet mountain.",
+                   "I approve payments only when I start them myself.")
+ENROL_MIN_RECALL = float(os.getenv("AMFA_VOICE_ENROL_MIN_RECALL", "0.6"))
 DIGIT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 
 
@@ -176,6 +182,19 @@ class PromptASR:
             r = {"spoken": recall >= PROMPT_MIN_RECALL and digit_recall >= PROMPT_MIN_DIGITS,
                  "recall": round(recall, 3), "digitRecall": round(digit_recall, 3), "heardTokens": len(heard), "model": self.version}
             if best is None or (r["spoken"], r["recall"] + r["digitRecall"]) > (best["spoken"], best["recall"] + best["digitRecall"]):
+                best = r
+        return best
+
+    def check_sentence(self, wav: np.ndarray, sentences=ENROL_SENTENCES) -> dict:
+        """Which setup sentence, if any, this recording reads."""
+        wants = [prompt_tokens(x) for x in sentences]
+        best = None
+        for heard in self._each(wav, [w for x in wants for w in x]):
+            recalls = [_lcs(w, heard) / max(len(w), 1) for w in wants]
+            i = int(np.argmax(recalls))
+            r = {"spoken": recalls[i] >= ENROL_MIN_RECALL, "sentence": i, "recall": round(recalls[i], 3),
+                 "heardTokens": len(heard), "model": self.version}
+            if best is None or r["recall"] > best["recall"]:
                 best = r
         return best
 

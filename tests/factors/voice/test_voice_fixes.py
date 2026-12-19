@@ -107,6 +107,13 @@ def test_silence_fails():
     assert not asr_hearing("").check(None, PROMPT)["spoken"]
 
 
+def test_each_setup_sentence_is_recognised_and_other_speech_is_not():
+    for i, sentence in enumerate(vm.ENROL_SENTENCES):
+        r = asr_hearing(" ".join(vm.prompt_tokens(sentence))).check_sentence(None)
+        assert r["spoken"] and r["sentence"] == i
+    assert not asr_hearing("orbit garden").check_sentence(None)["spoken"]
+
+
 # ---- the service --------------------------------------------------------------------------------------------------------------
 
 class FakeASR:
@@ -175,3 +182,17 @@ def test_setup_from_silent_recordings_is_refused(env):
     quality["speechS"] = 0.0
     r = setup(client, "tn_f5")
     assert r["enrolled"] is False and r["reason"] == "NOT_ENOUGH_SPEECH"
+
+
+def test_setup_without_the_sentences_is_refused(env):
+    client, _, asr, _ = env
+    asr.spoken = False
+    r = setup(client, "tn_f6")
+    assert r["enrolled"] is False and r["reason"] == "SENTENCE_NOT_SPOKEN"
+
+
+def test_setup_from_three_live_readings_works(env):
+    client, pad, _, _ = env
+    pad.score_value = vm.PAD_THRESHOLD + 3
+    r = setup(client, "tn_f8")
+    assert r["enrolled"] is True and len(r["quality"]["sentenceRecall"]) == 3
