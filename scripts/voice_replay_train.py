@@ -4,7 +4,7 @@ The detector reads W2V2-AASIST's XLS-R layer 4, so first give every clip one pas
 
     python scripts/voice_pad_layer4.py                        # once: the graph with the layer-4 output
     python scripts/voice_replay_train.py embed clips.csv emb.npz
-    python scripts/voice_replay_train.py train emb.npz [more.npz ...] [--C 0.1] [--budget 0.05]
+    python scripts/voice_replay_train.py train emb.npz [more.npz ...] [--C 0.1] [--budget 0.05] [--own-weight 20]
 
 clips.csv has the columns set,file,live,device,path (one row per recording; live 1 or 0; device the playback device of a
 replay, else "-"). Sets that train the head:
@@ -12,9 +12,17 @@ replay, else "-"). Sets that train the head:
                            phone recordings and the same played back through loudspeakers and re-recorded
   svarah                   real Indian-English voices (Svarah, CC BY 4.0); judged in five folds, each by a head that
                            never heard it
+  own_live, own_replay     only with --own-weight > 0: the team's own phone recordings, live and replayed through a laptop,
+                           each clip counting --own-weight times. Name each clip speakerN_<line> (no names); every speaker's
+                           clips are judged by a head that never heard that speaker
 Every other set is only judged, never trained on: asv17_eval (per playback device, marking loudspeakers never heard),
-nisp (real Indian-English voices, NISP, CC BY 4.0), and the team's own phone recordings (own_live, own_replay, own_tts).
+nisp (real Indian-English voices, NISP, CC BY 4.0) and own_tts (text-to-speech played on the phone).
 Keep own recordings out of git and delete them when done; emb.npz holds numbers, not audio.
+
+Why own recordings: on 2026-12-19 a real voice the head had never heard (speaker4, recorded on her own phone held close) had
+13 of 15 clips refused as replays. Heads trained on the four other speakers still refused 14 of 15; with half of her lines in
+training, the other half was refused 2 of 15 times (--own-weight 20). Making other voices bass-light, bright or noisy like her
+recording did not get them refused, so it is not only the sound of her phone.
 
 The line: the largest replay-score line at which W2V2-AASIST (at models.PAD_THRESHOLD) and the detector together refuse
 at most --budget of the Svarah + NISP real voices.
@@ -39,6 +47,7 @@ os.environ.setdefault("AMFA_ENV", "development")
 from amfa.factors.voice.replay import HEAD  # noqa: E402
 
 TRAIN_SETS = ("asv17_train", "asv17_dev")
+OWN_SETS = ("own_live", "own_replay")
 BONA_REF = ("svarah", "nisp")
 
 
@@ -73,9 +82,9 @@ def load(paths: list[Path]) -> dict:
     return {k: np.concatenate([p[k] for p in parts]) for k in ("set", "clip", "live", "device", "aasist", "ssl4")}
 
 
-def fit(X, y, C):
+def fit(X, y, C, w=None):
     sc = StandardScaler().fit(X)
-    return sc, LogisticRegression(C=C, class_weight="balanced", max_iter=5000).fit(sc.transform(X), y)
+    return sc, LogisticRegression(C=C, class_weight="balanced", max_iter=5000).fit(sc.transform(X), y, sample_weight=w)
 
 
 def eer(y, s):
@@ -84,19 +93,24 @@ def eer(y, s):
     return round(float(100 * (fpr[i] + 1 - tpr[i]) / 2), 1)
 
 
-def train(paths: list[Path], C: float, budget: float, aasist_line: float) -> None:
+def train(paths: list[Path], C: float, budget: float, aasist_line: float, own_weight: float = 0.0) -> None:
     d = load(paths)
     X, y, st = d["ssl4"].astype(np.float32), d["live"].astype(int), d["set"]
     trn, sv = np.isin(st, TRAIN_SETS), st == "svarah"
+    own = np.isin(st, OWN_SETS) & (own_weight > 0)
+    spk = np.array([c.split("_")[0] if o else "" for c, o in zip(d["clip"], own)])
+    wt = np.where(own, own_weight, 1.0)
+    base = trn | sv | own
     s = np.full(len(y), np.nan)
-    svi = np.flatnonzero(sv)
-    for fold in np.array_split(np.random.default_rng(0).permutation(svi), 5):  # Svarah judged by heads that never heard it
-        mask = trn | sv
+    held = [f for f in np.array_split(np.random.default_rng(0).permutation(np.flatnonzero(sv)), 5)]  # Svarah judged by heads
+    held += [np.flatnonzero(spk == k) for k in sorted(set(spk) - {""})]                           # that never heard it; own
+    for fold in held:                                                                               # clips, per speaker
+        mask = base.copy()
         mask[fold] = False
-        sc, m = fit(X[mask], y[mask], C)
+        sc, m = fit(X[mask], y[mask], C, wt[mask])
         s[fold] = m.decision_function(sc.transform(X[fold]))
-    sc, m = fit(X[trn | sv], y[trn | sv], C)
-    rest = ~sv
+    sc, m = fit(X[base], y[base], C, wt[base])
+    rest = np.isnan(s)
     s[rest] = m.decision_function(sc.transform(X[rest]))
 
     synthetic = d["aasist"] <= aasist_line
@@ -121,6 +135,9 @@ def train(paths: list[Path], C: float, budget: float, aasist_line: float) -> Non
     measured = {"how": "refused % of live clips or accepted % of spoof clips, with W2V2-AASIST at its line: [percent, clips]",
                 "sets": {f"{k} ({'live' if lv else 'spoof'})": rate((st == k) & (y == lv))
                          for k in sorted(set(st)) for lv in (1, 0) if ((st == k) & (y == lv)).any()}}
+    if own.any():
+        measured["ownBySpeakerNeverHeard"] = {k: {"liveRefused": rate((spk == k) & (y == 1)), "replayAccepted": rate((spk == k) & (y == 0))}
+                                              for k in sorted(set(spk) - {""})}
     ev = st == "asv17_eval"
     if ev.any():
         unseen = ev & ((y == 1) | ~np.isin(d["device"], list(seen)))
@@ -132,11 +149,12 @@ def train(paths: list[Path], C: float, budget: float, aasist_line: float) -> Non
     print(json.dumps(measured, indent=1))
     HEAD.write_text(json.dumps({
         "version": f"replay-xlsr4-lr-{date.today().isoformat()}", "input": "xlsr-layer4-mean",
-        "threshold": round(line, 6), "C": C, "budget": budget, "aasistLine": aasist_line,
+        "threshold": round(line, 6), "C": C, "budget": budget, "aasistLine": aasist_line, "ownWeight": own_weight,
         "mean": sc.mean_.round(6).tolist(), "scale": sc.scale_.round(6).tolist(),
         "coef": m.coef_[0].round(6).tolist(), "intercept": round(float(m.intercept_[0]), 6),
         "trainedOn": {"asvspoof2017Clips": int(trn.sum()), "asvspoof2017Loudspeakers": len(seen),
-                      "svarahVoices": int(sv.sum()), "ownRecordings": 0},
+                      "svarahVoices": int(sv.sum()), "ownRecordings": int(own.sum()), "ownSpeakers": len(set(spk) - {""}),
+                      "ownReplayLoudspeakers": len(set(d["device"][own & (y == 0)]))},
         "licences": {"ASVspoof 2017 v2": "CC BY-NC 4.0 (non-commercial)", "Svarah": "CC BY 4.0",
                      "NISP (judged only)": "CC BY 4.0"},
         "measured": measured}, indent=1))
@@ -153,12 +171,13 @@ def main() -> None:
     t.add_argument("emb", type=Path, nargs="+")
     t.add_argument("--C", type=float, default=0.1)
     t.add_argument("--budget", type=float, default=0.05)
+    t.add_argument("--own-weight", type=float, default=0.0, help="train on own_live/own_replay too, each clip counting this much")
     args = ap.parse_args()
     if args.cmd == "embed":
         embed(args.clips, args.out)
     else:
         from amfa.factors.voice import models as vm
-        train(args.emb, args.C, args.budget, vm.PAD_THRESHOLD)
+        train(args.emb, args.C, args.budget, vm.PAD_THRESHOLD, args.own_weight)
 
 
 if __name__ == "__main__":
