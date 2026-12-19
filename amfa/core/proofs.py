@@ -88,7 +88,7 @@ def _public(kid: str) -> Optional[Ed25519PublicKey]:
 
 def issue(*, tenant_id: str, customer_ref: str, txn: "db.Transaction", session_id: str,
           plan_id: str, factors: list[str], risk_band: str, floor: str, ttl_s: int,
-          review_by: Optional[str] = None, s=None) -> dict:
+          review_by: Optional[str] = None, otp_mode: Optional[str] = None, s=None) -> dict:
     ttl = min(ttl_s, config.get().proof_ttl_max_s)
     iat = int(time.time())
     jti = f"pf_{uuid.uuid4().hex}"
@@ -104,6 +104,10 @@ def issue(*, tenant_id: str, customer_ref: str, txn: "db.Transaction", session_i
     }
     if review_by:
         claims["rvw"] = review_by
+    if otp_mode and "OTP" in factors:
+        # which kind of one-time code: "totp" (authenticator app) or "delivered" (email or SMS). amr keeps the standard
+        # "otp" either way; this lets a bank name the method on a receipt
+        claims["otpm"] = otp_mode
     kid, key = _active()
     token = jwt.encode(claims, key, algorithm=ALG, headers={"kid": kid, "typ": "amfa-proof+jwt"})
     row = db.Proof(jti=jti, tenant_id=tenant_id, session_id=session_id, transaction_id=txn.id,
