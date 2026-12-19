@@ -1187,6 +1187,42 @@ def test_whole_and_decimal_numbers_still_work_and_a_third_decimal_does_not(app):
     assert act(app, "transfer", payeeRef="BEN-42", amountRupees=10.555).status_code == 422
 
 
+# ---- finding 15 (Dec 2026 phone tests): a payment check that timed out signed the customer out of the app ------------------
+
+def _check_token(app):
+    url = act(app, "transfer", payeeRef="BEN-42", amountRupees=10).json()["challengeUrl"]
+    return url.split("#token=", 1)[1]
+
+
+def _session(stack, token):
+    return stack.core.get("/c/v1/session", headers={"authorization": f"Bearer {token}"})
+
+
+def _token_row(token, **change):
+    from amfa.common import crypto
+    with db.session() as s:
+        row = s.get(db.ClientToken, crypto.hash_token(token))
+        for k, v in change.items():
+            setattr(row, k, v)
+
+
+def test_a_check_that_timed_out_is_a_410_not_a_sign_in_failure(stack, app):
+    token = _check_token(app)
+    assert _session(stack, token).status_code == 200
+    _token_row(token, expires_at=time.time() - 1)
+    r = _session(stack, token)
+    assert r.status_code == 410 and r.json()["error"]["code"] == "TOKEN_EXPIRED"
+    assert "timed out" in r.json()["error"]["message"] and "Nothing was sent" in r.json()["error"]["message"]
+
+
+def test_unknown_and_revoked_tokens_are_still_401(stack, app):
+    assert _session(stack, "not-a-real-token").status_code == 401
+    token = _check_token(app)
+    _token_row(token, revoked=True)
+    r = _session(stack, token)
+    assert r.status_code == 401 and r.json()["error"]["code"] == "TOKEN_INVALID"
+
+
 # ---- the learning phase: a new customer confirms payments with the phone's own fingerprint or screen lock ----------
 
 SCORE = {"now": 0.02}
