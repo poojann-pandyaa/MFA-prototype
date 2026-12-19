@@ -418,6 +418,7 @@ def _client_result(res: dict, item: dict) -> dict:
         "FACE_TOO_SMALL": "Move closer to the camera.",
         "FACE_UNVERIFIED": FACE_UNVERIFIED,
         "NOT_ENOUGH_SPEECH": "Please read the whole phrase clearly.",
+        "PROMPT_NOT_SPOKEN": "Please read the words and numbers shown, exactly as written.",
         "TOO_NOISY": "Find a quieter place and try again.",
         "AUDIO_CLIPPED": "Hold the phone a little further away.",
         "CHALLENGE_INCOMPLETE": "Please type the whole phrase and trace the whole line, from the green dot to the red dot.",

@@ -117,14 +117,20 @@ def speaker() -> EcapaSpeaker:
     return EcapaSpeaker()
 
 
-PROMPT_CHECK = (os.getenv("AMFA_VOICE_PROMPT_CHECK", "advisory") or "advisory").lower()
-PROMPT_MIN_RECALL = float(os.getenv("AMFA_VOICE_PROMPT_MIN_RECALL", "0.6"))
+# The spoken-phrase check. "enforce" (default): a check whose words were not spoken fails, so a recording of anything else,
+# made before the random prompt existed, cannot pass. "advisory" only notes it (that let a replayed recording of a
+# different sentence through on 2026-12-06); "off" skips it.
+PROMPT_CHECK = (os.getenv("AMFA_VOICE_PROMPT_CHECK", "enforce") or "enforce").lower()
+# Measured 2026-12-16: the right prompt scored recall 0.86-1.0 (text-to-speech, also replayed), another prompt at most 0.57
+# and other speech at most 0.14; 3 of 4 digits also has to be heard, the part an attacker cannot guess.
+PROMPT_MIN_RECALL = float(os.getenv("AMFA_VOICE_PROMPT_MIN_RECALL", "0.7"))
+PROMPT_MIN_DIGITS = float(os.getenv("AMFA_VOICE_PROMPT_MIN_DIGITS", "0.75"))
 DIGIT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 
 
 def prompt_tokens(prompt: str) -> list[str]:
     out = []
-    for t in prompt.lower().split():
+    for t in prompt.lower().replace(",", " ").replace(".", " ").split():
         out.append(DIGIT_WORDS[int(t)] if t.isdigit() and len(t) == 1 else t)
     return out
 
@@ -141,26 +147,37 @@ def _lcs(a: list[str], b: list[str]) -> int:
 
 
 class PromptASR:
+    """A small offline recogniser (US English). It listens only for the words that could be asked, so it cannot drift into
+    other words."""
 
     def __init__(self) -> None:
         from vosk import Model, SetLogLevel
         SetLogLevel(-1)
-        path = artifacts.verify_directory(artifacts.ASR_DIR, artifacts.ASR_PINS)
-        self.model = Model(str(path))
+        self.models = [Model(str(artifacts.verify_directory(artifacts.ASR_DIR, artifacts.ASR_PINS)))]
         self.version = "vosk-small-en-us-0.15"
 
-    def check(self, wav: np.ndarray, prompt: str) -> dict:
+    def heard(self, wav: np.ndarray, vocab: list[str], model=None) -> list[str]:
         import json
         from vosk import KaldiRecognizer
+        rec = KaldiRecognizer(model or self.models[0], 16000, json.dumps(sorted(set(vocab)) + ["[unk]"]))
+        rec.AcceptWaveform((np.clip(wav, -1, 1) * 32767).astype(np.int16).tobytes())
+        return [w for w in json.loads(rec.FinalResult()).get("text", "").split() if w != "[unk]"]
+
+    def _each(self, wav: np.ndarray, vocab: list[str]) -> list[list[str]]:
+        return [self.heard(wav, vocab, m) for m in getattr(self, "models", [None])]
+
+    def check(self, wav: np.ndarray, prompt: str) -> dict:
         want = prompt_tokens(prompt)
-        vocab = sorted(set(want) | set(DIGIT_WORDS))
-        rec = KaldiRecognizer(self.model, 16000, json.dumps(vocab + ["[unk]"]))
-        pcm = (np.clip(wav, -1, 1) * 32767).astype(np.int16).tobytes()
-        rec.AcceptWaveform(pcm)
-        heard = [w for w in json.loads(rec.FinalResult()).get("text", "").split() if w != "[unk]"]
-        recall = _lcs(want, heard) / max(len(want), 1)
-        return {"spoken": recall >= PROMPT_MIN_RECALL, "recall": round(recall, 3),
-                "heardTokens": len(heard), "model": self.version}
+        digits = [w for w in want if w in DIGIT_WORDS]
+        best = None
+        for heard in self._each(wav, want + DIGIT_WORDS):
+            recall = _lcs(want, heard) / max(len(want), 1)
+            digit_recall = _lcs(digits, [w for w in heard if w in DIGIT_WORDS]) / len(digits) if digits else 1.0
+            r = {"spoken": recall >= PROMPT_MIN_RECALL and digit_recall >= PROMPT_MIN_DIGITS,
+                 "recall": round(recall, 3), "digitRecall": round(digit_recall, 3), "heardTokens": len(heard), "model": self.version}
+            if best is None or (r["spoken"], r["recall"] + r["digitRecall"]) > (best["spoken"], best["recall"] + best["digitRecall"]):
+                best = r
+        return best
 
 
 @lru_cache(maxsize=1)

@@ -64,7 +64,47 @@ def test_a_voice_passes_the_quality_check():
     assert service._quality_problem(audio_quality(voice())) is None
 
 
+# ---- the spoken-phrase check (models.PromptASR) -------------------------------------------------------------------------------
+
+def asr_hearing(words):
+    a = vm.PromptASR.__new__(vm.PromptASR)
+    a.version = "scripted"
+    a.heard = lambda wav, vocab, model=None: words.split()
+    return a
+
+
 PROMPT = "canyon garden orbit 1 8 4 7"
+
+
+PROMPT = "canyon garden orbit 1 8 4 7"
+
+
+def test_the_phrase_check_is_enforced_by_default():
+    assert vm.PROMPT_CHECK == "enforce"
+
+
+def test_the_right_words_pass():
+    assert asr_hearing("canyon garden orbit one eight four seven").check(None, PROMPT)["spoken"]
+
+
+def test_other_words_fail():
+    """P12: a recording of a different sentence."""
+    r = asr_hearing("the river is quiet today").check(None, PROMPT)
+    assert not r["spoken"] and r["recall"] < vm.PROMPT_MIN_RECALL
+
+
+def test_the_words_without_the_digits_fail():
+    """The three words come from a list of 16; the four digits are what a recording made beforehand cannot hold."""
+    r = asr_hearing("canyon garden orbit one two").check(None, PROMPT)
+    assert not r["spoken"] and r["digitRecall"] < vm.PROMPT_MIN_DIGITS
+
+
+def test_one_digit_misheard_still_passes():
+    assert asr_hearing("canyon garden orbit one eight five seven").check(None, PROMPT)["spoken"]
+
+
+def test_silence_fails():
+    assert not asr_hearing("").check(None, PROMPT)["spoken"]
 
 
 # ---- the service --------------------------------------------------------------------------------------------------------------
@@ -109,6 +149,15 @@ def check(client, tenant, code, pad_mode=PadMode.TERMINAL, prompt=PROMPT):
 def setup(client, tenant, codes=("1.01", "1.02", "1.03")):
     body = {"tenantId": tenant, "userId": "cu_1", "payload": {"samples": list(codes)}}
     return client.post("/factor/enroll", json=body).json()
+
+
+def test_a_recording_of_other_words_fails_even_in_the_owners_voice(env):
+    """P12: the owner's own voice, the wrong words, ₹5,000 sent. Now the check fails."""
+    client, pad, asr, _ = env
+    enrol("tn_f2", {"cu_1": 1})
+    asr.spoken = False
+    r = check(client, "tn_f2", 1.0)
+    assert r["status"] == "FAILED" and r["failureReason"] == "PROMPT_NOT_SPOKEN"
 
 
 def test_a_silent_check_fails(env):
