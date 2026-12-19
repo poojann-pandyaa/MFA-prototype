@@ -57,6 +57,13 @@ def main() -> int:
             print(f"ok       {pin.path}")
             continue
         if not a.verify and pin.source.startswith("derived: scripts/voice_pad_layer4.py"):
+            try:
+                import onnx  # noqa: F401  (build time only; deploy/ci/fetch-models.sh installs it in a throwaway container)
+            except ImportError:
+                print(f"MISSING  {pin.path}  (needs `pip install onnx==1.24.0`, then python scripts/voice_pad_layer4.py; "
+                      "deploy/ci/fetch-models.sh does both)")
+                bad += 1
+                continue
             print(f"building {pin.path}")
             sys.path.insert(0, str(ROOT / "scripts"))
             import voice_pad_layer4
