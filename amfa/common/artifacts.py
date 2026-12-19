@@ -94,6 +94,29 @@ ASR_PINS: dict[str, str] = {
     "ivector/online_cmvn.conf": "a2f3571754b64297cb7efb2e7ca3df61995c5a45fcbb97188f90613552bb2dfe",
     "ivector/splice.conf": "9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756",
 }
+# The Indian-English model, run beside the US-English one: either hearing the prompt passes the check. Measured 2026-12-18 on
+# 35 real prompts from three Indian speakers: US-English heard 32, Indian-English 33, either 34; neither passed any of 195
+# wrong prompts. Both miss "zero" in places, but rarely on the same recording. Apache-2.0 (alphacephei.com/vosk/models).
+ASR_IN_DIR = "voice/asr/vosk-model-small-en-in-0.4"
+ASR_IN_ZIP_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip"
+ASR_IN_ZIP_SHA256 = "20663dcac4d5cb783a579c54d98339344a688e4ec6e1b4a4b059fd1235454cc7"
+ASR_IN_PINS: dict[str, str] = {
+    "README": "91074f233ab90e2d5c82c8a8ffd45d8c2cd9bf30c1d448f88556ff84daa25f70",
+    "am/final.mdl": "443be3283c6112fbb5628807f84e0f5b369056ea59fcbc5ce73b8dfe10e9e893",
+    "conf/mfcc.conf": "f4b7deca59c6f7076708a0c27f4000507db272c1233dadbce59cf8934b0d1b04",
+    "conf/model.conf": "dd7178da0e99fdbe489816c1e9702c3daa28e02accacc2993e0becb7af33b80c",
+    "graph/Gr.fst": "13cf46500ed9bf75e67bda2ecb3e6442f33db4c9ef0ba6b55414454b30b7e85c",
+    "graph/HCLr.fst": "e3a011f91b31c1c7fab8ee26bbbefc2896967789411c888d08e164fe70ff0d77",
+    "graph/disambig_tid.int": "d4e5cca8ecc7062a10f1458209c884957db77ef4aee84e51f641400b3c4a0493",
+    "graph/phones/word_boundary.int": "08f6f114ca793823ada97d41026532a2458b96a63b8a690e440a5e07a256301e",
+    "ivector/final.dubm": "37581005e41a33711e70b25de9badfe25fdf832285da09afde4fe9f591584cbe",
+    "ivector/final.ie": "8203f44c17fc9c5ca630d5198dbdac0aeba070b0623a48598abf363083286a76",
+    "ivector/final.mat": "c066674f26aefe3d3bdfadca85aec7d4dd9f5b584ad3d4712852893e8a31063a",
+    "ivector/global_cmvn.stats": "c057702cbafa978adf8123c7ed4367ea3d65fbb84f2bcd5f58a94b0d5bb37058",
+    "ivector/online_cmvn.conf": "a2f3571754b64297cb7efb2e7ca3df61995c5a45fcbb97188f90613552bb2dfe",
+    "ivector/splice.conf": "9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756",
+}
+
 ECAPA_FILES_URL = "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/resolve/main/"
 
 

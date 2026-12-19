@@ -186,14 +186,16 @@ def _lcs(a: list[str], b: list[str]) -> int:
 
 
 class PromptASR:
-    """A small offline recogniser (US English). It listens only for the words that could be asked, so it cannot drift into
-    other words."""
+    """Two small offline recognisers, US-English and Indian-English (artifacts.ASR_IN_DIR says why): a recording passes when
+    either one hears what was asked. Each listens only for the words that could be asked, so it cannot drift into other words."""
 
     def __init__(self) -> None:
         from vosk import Model, SetLogLevel
         SetLogLevel(-1)
         self.models = [Model(str(artifacts.verify_directory(artifacts.ASR_DIR, artifacts.ASR_PINS)))]
-        self.version = "vosk-small-en-us-0.15"
+        if artifacts.resolve(artifacts.ASR_IN_DIR).exists():
+            self.models.append(Model(str(artifacts.verify_directory(artifacts.ASR_IN_DIR, artifacts.ASR_IN_PINS))))
+        self.version = "vosk-small-en-us-0.15" + (" + vosk-small-en-in-0.4" if len(self.models) > 1 else "")
 
     def heard(self, wav: np.ndarray, vocab: list[str], model=None) -> list[str]:
         import json

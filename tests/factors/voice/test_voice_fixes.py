@@ -233,3 +233,15 @@ def test_banks_refuse_voice_spoofs_by_default():
 def test_the_anti_spoof_model_file_is_pinned_with_its_licence():
     pin = next(p for p in artifacts.PINS if p.path == "voice/w2v2_aasist/w2v2-aasist.onnx")
     assert len(pin.sha256) == 64 and pin.license == "MIT"
+
+
+# ---- the second (Indian-English) recogniser -----------------------------------------------------------------------------------
+
+def test_either_recogniser_hearing_the_prompt_is_enough_and_neither_is_not():
+    a = vm.PromptASR.__new__(vm.PromptASR)
+    a.version, a.models = "us + in", ["us", "in"]
+    heard = {"us": "canyon garden orbit one", "in": "canyon garden orbit one eight four seven"}
+    a.heard = lambda wav, vocab, model=None: heard[model].split()
+    assert a.check(None, PROMPT)["spoken"]                        # US-English missed three digits, Indian-English none
+    heard["in"] = "canyon garden orbit two"
+    assert not a.check(None, PROMPT)["spoken"]
