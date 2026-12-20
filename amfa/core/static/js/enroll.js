@@ -38,6 +38,8 @@
       TOO_NOISY: "Find a quieter place and try again.",
       AUDIO_CLIPPED: "Hold the device a little further away.",
       INCONSISTENT_SPEAKER: "All three recordings need to be in your own voice.",
+      SENTENCE_NOT_SPOKEN: "We couldn't hear the sentence. Read it aloud exactly as shown.",
+      REJECTED_SPOOF: "We couldn't tell a live voice was speaking. Hold the device close and speak to it directly, somewhere without much echo.",
       NOT_ENOUGH_USABLE_SAMPLES: "Some typing samples didn't match the phrase exactly. Let's do a few more.",
       SHAPE_POINTER_MISMATCH: "Trace the line with the same kind of input you typed with: your finger on a phone, the mouse or trackpad on a computer.",
       SHAPE_POINTER_TYPES_INVALID: "Something went wrong with the tracing. Please try again."

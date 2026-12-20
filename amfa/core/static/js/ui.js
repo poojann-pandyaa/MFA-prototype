@@ -36,6 +36,7 @@
   function errorText(e) {
     var map = {
       TOKEN_INVALID: "This link has expired. Return to your bank and start again.",
+      TOKEN_EXPIRED: "This check timed out. Nothing was sent. Return to your bank and start again.",
       SESSION_EXPIRED: "This approval has expired. Return to your bank and start again.",
       RATE_LIMITED: "Too many attempts. Please wait a minute and try again.",
       CHALLENGE_INVALID: "That step timed out. We've prepared a fresh one.",

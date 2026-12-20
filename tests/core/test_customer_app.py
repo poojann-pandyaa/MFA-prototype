@@ -1079,6 +1079,173 @@ def test_a_payment_from_a_helper_phone_is_read_as_a_known_helper_by_the_risk_mod
     assert stranger.features["helper_device"] == 0 and not stranger.ctx.device.deviceKnown
 
 
+
+# ---- finding 16 (Dec 2026 phone tests): the helper's phone was ACTIVE but every payment from it got "verify this device" ----
+
+def _redeemed(stack, app):
+    code = _add_helper(stack, app)["helperCode"]
+    out = app.post("/api/helpers/redeem", json={"code": code, "deviceId": HELPER_DEVICE})
+    out.raise_for_status()
+    return out.json()["helpers"][-1]["id"]
+
+
+def _me(app, device):
+    return app.get("/api/me", params={"deviceId": device}).json()
+
+
+def test_an_active_helper_phone_can_pay_but_not_change_the_account(stack, app, helpers_on):
+    hid = _redeemed(stack, app)
+    assert stack.bank.CUSTOMERS[app.user]["helperPhones"] == {HELPER_DEVICE: hid}
+    me = _me(app, HELPER_DEVICE)
+    assert me["deviceTrusted"] is True and me["helperPhone"] is True           # the app opens home, not "verify this phone"
+    assert _me(app, PHONE_DEVICE)["helperPhone"] is False
+    paid = act(app, "transfer", device=HELPER_DEVICE, payeeRef="BEN-42", amountRupees=500)
+    assert paid.status_code == 201, paid.text
+    verify(stack, paid.json()["challengeUrl"])                                  # AMFA still runs its checks
+    assert app.post(f"/api/actions/{paid.json()['action']['id']}/complete").json()["action"]["status"] == "DONE"
+    limit = act(app, "limit", device=HELPER_DEVICE, limitRupees=200_000)
+    assert limit.status_code == 403 and "helper" in limit.json()["detail"]
+    stranger = act(app, "transfer", device="stranger-phone-cccccccccccccc", payeeRef="BEN-42", amountRupees=500)
+    assert stranger.status_code == 403 and "verify this device" in stranger.json()["detail"]
+
+
+def test_a_helper_phone_pays_only_after_the_cooling_off_and_never_after_it_is_removed(stack, app):
+    _helpers_policy(stack, enabled=True, coolingOffHours=24, maxHelpers=2)
+    try:
+        hid = _redeemed(stack, app)
+        waiting = act(app, "transfer", device=HELPER_DEVICE, payeeRef="BEN-42", amountRupees=500)
+        assert waiting.status_code == 403 and "waiting period" in waiting.json()["detail"]
+        assert _me(app, HELPER_DEVICE)["deviceTrusted"] is False
+        with db.session() as s:
+            s.get(db.TrustedHelper, hid).active_from = time.time() - 1
+        assert act(app, "transfer", device=HELPER_DEVICE, payeeRef="BEN-42", amountRupees=500).status_code == 201
+        app.delete(f"/api/helpers/{hid}").raise_for_status()
+        assert stack.bank.CUSTOMERS[app.user].get("helperPhones") == {}
+        gone = act(app, "transfer", device=HELPER_DEVICE, payeeRef="BEN-42", amountRupees=500)
+        assert gone.status_code == 403 and "verify this device" in gone.json()["detail"]
+        assert _me(app, HELPER_DEVICE)["deviceTrusted"] is False
+    finally:
+        _helpers_policy(stack, enabled=False)
+
+
+# ---- finding 5 (Dec 2026 phone tests): a payment confirmed with the authenticator app said "Email code" on the receipt ------
+
+def _claims_seen(stack, monkeypatch, add=None):
+    seen, real = [], stack.bank.AMFA.verify_proof_offline
+
+    def spy(token, **kw):
+        claims = dict(real(token, **kw))
+        seen.append(dict(claims))
+        return {**claims, **(add or {})}
+    monkeypatch.setattr(stack.bank.AMFA, "verify_proof_offline", spy)
+    return seen
+
+
+def test_a_proof_says_an_emailed_code_was_delivered_and_the_receipt_says_email(stack, app, monkeypatch):
+    seen = _claims_seen(stack, monkeypatch)
+    started = act(app, "transfer", payeeRef="BEN-42", amountRupees=10).json()
+    verify(stack, started["challengeUrl"])
+    done = app.post(f"/api/actions/{started['action']['id']}/complete").json()["action"]
+    assert seen[0]["amr"][0] == "otp" and seen[0]["otpm"] == "delivered"      # amr itself is unchanged
+    assert done["confirmedWith"][0] == "Email code"
+
+
+def test_the_receipt_names_the_authenticator_app_when_the_proof_says_totp(stack, app, monkeypatch):
+    _claims_seen(stack, monkeypatch, add={"otpm": "totp"})
+    started = act(app, "transfer", payeeRef="BEN-42", amountRupees=10).json()
+    verify(stack, started["challengeUrl"])
+    done = app.post(f"/api/actions/{started['action']['id']}/complete").json()["action"]
+    assert done["confirmedWith"][0] == "Authenticator app"
+
+
+def test_the_code_kind_comes_from_the_passed_code_check_and_only_with_a_code():
+    from types import SimpleNamespace
+    from amfa.core.orchestrator import _otp_mode
+    item = lambda f, model, status="PASSED": {"factor": f, "status": status, "result": {"modelVersion": model}}
+    assert _otp_mode(SimpleNamespace(checklist=[item("OTP", "rfc6238-totp"), item("UEBA", "x")])) == "totp"
+    assert _otp_mode(SimpleNamespace(checklist=[item("OTP", "delivered-otp")])) == "delivered"
+    assert _otp_mode(SimpleNamespace(checklist=[item("DEVICE", "device-key-ecdsa-p256")])) is None
+    assert _otp_mode(SimpleNamespace(checklist=[item("OTP", "rfc6238-totp", status="PENDING")])) is None
+
+
+# ---- finding 6 (Dec 2026 phone tests): an amount sent as text ("2500") was taken as a number --------------------------------
+
+@pytest.mark.parametrize("kind,body", [
+    ("transfer", {"payeeRef": "BEN-42", "amountRupees": "2500"}),
+    ("transfer", {"payeeRef": "BEN-42", "amountRupees": True}),
+    ("bill", {"billerRef": "BILL-ELEC", "amountRupees": "450"}),
+    ("limit", {"limitRupees": "200000"}),
+    ("nocheck", {"limitRupees": "1000"}),
+])
+def test_money_fields_take_only_numbers(app, kind, body):
+    assert act(app, kind, **body).status_code == 422
+
+
+def test_whole_and_decimal_numbers_still_work_and_a_third_decimal_does_not(app):
+    assert act(app, "transfer", payeeRef="BEN-42", amountRupees=2500).status_code == 201
+    assert act(app, "transfer", payeeRef="BEN-42", amountRupees=99.5).status_code == 201
+    assert act(app, "transfer", payeeRef="BEN-42", amountRupees=10.555).status_code == 422
+
+
+# ---- finding 15 (Dec 2026 phone tests): a payment check that timed out signed the customer out of the app ------------------
+
+def _check_token(app):
+    url = act(app, "transfer", payeeRef="BEN-42", amountRupees=10).json()["challengeUrl"]
+    return url.split("#token=", 1)[1]
+
+
+def _session(stack, token):
+    return stack.core.get("/c/v1/session", headers={"authorization": f"Bearer {token}"})
+
+
+def _token_row(token, **change):
+    from amfa.common import crypto
+    with db.session() as s:
+        row = s.get(db.ClientToken, crypto.hash_token(token))
+        for k, v in change.items():
+            setattr(row, k, v)
+
+
+def test_a_check_that_timed_out_is_a_410_not_a_sign_in_failure(stack, app):
+    token = _check_token(app)
+    assert _session(stack, token).status_code == 200
+    _token_row(token, expires_at=time.time() - 1)
+    r = _session(stack, token)
+    assert r.status_code == 410 and r.json()["error"]["code"] == "TOKEN_EXPIRED"
+    assert "timed out" in r.json()["error"]["message"] and "Nothing was sent" in r.json()["error"]["message"]
+
+
+def test_unknown_and_revoked_tokens_are_still_401(stack, app):
+    assert _session(stack, "not-a-real-token").status_code == 401
+    token = _check_token(app)
+    _token_row(token, revoked=True)
+    r = _session(stack, token)
+    assert r.status_code == 401 and r.json()["error"]["code"] == "TOKEN_INVALID"
+
+
+# ---- finding 20 (Dec 2026 phone tests): a face setup the server could not use read "the submission is not valid" ------------
+
+def _enrol_post(stack, app, factor, path, body):
+    url = app.post("/api/amfa/enrol", json={"factors": [factor]}).json()["url"]
+    return stack.core.post(f"/c/v1/enrollment/{path}", headers={"authorization": f"Bearer {_token(url)}"}, json=body)
+
+
+@pytest.mark.parametrize("frames", [2, 9])
+def test_a_face_setup_with_the_wrong_number_of_pictures_reads_plainly_and_is_logged_without_them(stack, app, caplog, frames):
+    caplog.set_level("INFO", logger="amfa.client")
+    r = _enrol_post(stack, app, "FACE", "face", {"frames": ["AAAA" * 10] * frames})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "INVALID_BODY"
+    assert r.json()["error"]["message"] == "We couldn't use those pictures. Please try again."
+    rec = next(x for x in caplog.records if x.getMessage() == "enrolment body refused")
+    assert rec.factor == "FACE" and rec.listSizes == {"frames": frames} and rec.problems[0].startswith("frames: too_")
+    assert "AAAA" not in str(rec.__dict__)                                       # nothing that was sent
+
+
+def test_a_malformed_voice_setup_reads_plainly_too(stack, app):
+    r = _enrol_post(stack, app, "VOICE", "voice", {"samples": "not a list"})
+    assert r.status_code == 422 and r.json()["error"]["message"] == "We couldn't use those recordings. Please try again."
+
+
 # ---- the learning phase: a new customer confirms payments with the phone's own fingerprint or screen lock ----------
 
 SCORE = {"now": 0.02}
@@ -1487,3 +1654,68 @@ def test_a_bank_that_has_not_turned_it_on_refuses_it(stack, app):
 def test_too_many_extras_are_refused(stack, app, ladder_on):
     r = app.put("/api/check-ladder", json={"extras": {"LOW": ["FACE"], "MEDIUM": ["VOICE"], "HIGH": ["UEBA"]}})
     assert r.status_code == 422 and "at most 2" in r.json()["detail"]
+
+
+# ---- 2026-12-19: a real voice in an echoey room looked played back (13 of 15 clips); a replay-only verdict now retries, then
+# another check stands in, and never locks the customer. Synthetic speech still does. ------------------------------------------
+
+def _voice_results(monkeypatch, outcomes):
+    """VOICE answers with `outcomes` in turn (then keeps the last): "replay" (the replay detector alone), "synthetic" or
+    "pass"; every other check passes."""
+    seq, last = iter(outcomes), {"o": outcomes[-1]}
+
+    def verify_(factor, **kw):
+        if factor != "VOICE":
+            return FactorResult(factor=factor, status="PASSED", score=0.9, threshold=0.5)
+        last["o"] = next(seq, last["o"])
+        if last["o"] == "pass":
+            return FactorResult(factor=factor, status="PASSED", score=0.8, threshold=0.62)
+        reason = "REPLAY_SUSPECTED" if last["o"] == "replay" else "PRESENTATION_ATTACK_DETECTED"
+        return FactorResult(factor=factor, status="SPOOF_DETECTED", score=0.0, threshold=0.62, failureReason=reason)
+    monkeypatch.setattr(factors, "verify", verify_)
+    from amfa.engine import decide
+    monkeypatch.setattr(decide, "_relieved", lambda r, features, ctx: (r.level, None))   # a known customer: no new-customer cap
+
+
+def _voice_session(stack, app, started):
+    with db.session() as s:
+        txn = _txn(s, started["action"]["id"])
+        sess = s.get(db.AuthSession, txn.session_id)
+        events = [e.kind for e in s.execute(select(db.SecurityEvent).where(db.SecurityEvent.session_id == sess.id)).scalars()]
+        return [dict(i) for i in sess.checklist], events
+
+
+def _voice_payment(stack, app):
+    LEVEL["now"] = "T3"
+    started = act(app, "transfer", payeeRef="BEN-42", amountRupees=LARGE).json()
+    assert "voice check" in started["action"]["checks"], started["action"]["checks"]
+    verify(stack, started["challengeUrl"])
+    return started, app.post(f"/api/actions/{started['action']['id']}/complete").json()["action"]
+
+
+def test_a_voice_heard_as_played_back_once_gets_a_retry_and_can_pass(stack, app, monkeypatch):
+    _voice_results(monkeypatch, ["replay", "pass"])
+    started, done = _voice_payment(stack, app)
+    assert done["status"] == "DONE" and _customer_status(stack, app) == "ACTIVE"
+    checklist, events = _voice_session(stack, app, started)
+    voice = next(i for i in checklist if i["factor"] == "VOICE")
+    assert voice["status"] == "PASSED" and voice["attempts"] == 2 and "VOICE_REPLAY_SUSPECTED" in events
+
+
+def test_a_voice_heard_as_played_back_twice_hands_over_to_another_check_and_never_locks(stack, app, monkeypatch):
+    _voice_results(monkeypatch, ["replay"])
+    started, done = _voice_payment(stack, app)
+    checklist, events = _voice_session(stack, app, started)
+    voice = next(i for i in checklist if i["factor"] == "VOICE")
+    assert voice["status"] == "INSUFFICIENT_DATA" and voice["attempts"] == 2
+    stand_in = [i for i in checklist if i.get("substitutes") == "VOICE"]
+    # another check stood in and passed, so the payment went through; with none, a person reviews it. Never declined or locked
+    assert (stand_in and stand_in[0]["status"] == "PASSED" and done["status"] == "DONE") or done["status"] == "UNDER_REVIEW"
+    assert done["status"] != "DECLINED" and _customer_status(stack, app) == "ACTIVE"
+    assert "PRESENTATION_ATTACK" not in events
+
+
+def test_synthetic_speech_still_locks_the_customer_on_the_third_try(stack, app, monkeypatch):
+    _voice_results(monkeypatch, ["synthetic"])
+    started, done = _voice_payment(stack, app)
+    assert done["status"] == "DECLINED" and _customer_status(stack, app) == "LOCKED"

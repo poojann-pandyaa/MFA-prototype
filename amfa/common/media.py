@@ -118,4 +118,32 @@ def audio_quality(wav: np.ndarray) -> dict:
         "clippedRatio": round(float((np.abs(wav) > 0.99).mean()), 4),
         "voicedS": round(float(voiced.sum() * frame / TARGET_SR), 2),
         "snrDb": round(float(np.percentile(db, 90) - noise_floor), 1),
+        "speechS": round(speech_seconds(wav), 2),
     }
+
+
+SPEECH_F0 = (70, 400)       # Hz: the pitch range of an adult or child voice
+SPEECH_PERIODICITY = 0.55   # a frame's autocorrelation peak in that range; hiss and rustle stay well below
+
+
+def speech_seconds(wav: np.ndarray, sr: int = TARGET_SR) -> float:
+    """Seconds of the recording that carry a voice: frames loud enough to matter whose sound repeats at a pitch between
+    70 and 400 Hz, in runs rather than single blips. Loudness alone is not speech: on a phone, breathing, rustling and taps
+    on the case are loud, but have no pitch (measured 2026-12-16: 8 of 9 such "silent" recordings had a second or more of
+    loud frames, and the old check enrolled them; all score 0 here). Hum and steady music have a pitch but sit outside
+    the range or are caught by the spoken-phrase check that follows."""
+    from scipy.signal import butter, sosfilt
+    x = sosfilt(butter(4, [60, 1000], btype="band", fs=sr, output="sos"), np.asarray(wav, dtype=np.float64))
+    flen, hop = int(0.04 * sr), int(0.01 * sr)
+    if len(x) < flen:
+        return 0.0
+    frames = np.lib.stride_tricks.sliding_window_view(x, flen)[::hop] * np.hanning(flen)
+    db = 10 * np.log10((frames ** 2).mean(axis=1) + 1e-12)
+    loud = db > max(np.percentile(db, 15) + 10, db.max() - 35, -60)
+    spec = np.fft.rfft(frames, 2 * flen)
+    ac = np.fft.irfft(np.abs(spec) ** 2)[:, :flen]
+    ac /= ac[:, :1] + 1e-12
+    lo, hi = int(sr / SPEECH_F0[1]), int(sr / SPEECH_F0[0])
+    voiced = loud & (ac[:, lo:hi].max(axis=1) > SPEECH_PERIODICITY)
+    runs = np.convolve(voiced, np.ones(5), "same") >= 3
+    return float((voiced & runs).sum() * hop / sr)

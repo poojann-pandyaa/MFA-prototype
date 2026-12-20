@@ -7,7 +7,7 @@ import time
 import uuid
 from typing import Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm.exc import StaleDataError
 
 from amfa.common import crypto
@@ -31,6 +31,12 @@ OTP_RESEND_WAIT_S = 30
 FACE_FRAMES = 20
 PAD_FLAGS_BEFORE_BLOCK = 2
 SPOOF_ATTEMPTS_BEFORE_LOCK = 3
+# A voice the replay detector alone calls played back (REPLAY_SUSPECTED) may be a real voice in an echoey room: on 2026-12-19,
+# 13 of 15 of one teammate's live clips, recorded on her own phone held close. The first time, the customer is asked to try again
+# with advice; the second time another check stands in for the voice (as for a factor that could not be assessed), and with
+# none a person reviews it. It never counts towards the spoof lock; synthetic speech and every other spoof verdict still do.
+REPLAY_SUSPECTED = "REPLAY_SUSPECTED"
+REPLAY_TRIES = 2
 VOICE_WORDS = ["river", "maple", "orbit", "violet", "copper", "harbor", "falcon", "meadow",
                "silver", "canyon", "lantern", "summit", "willow", "ember", "island", "garden"]
 
@@ -340,7 +346,19 @@ def _submit(s, *, sess: db.AuthSession, customer: db.Customer, txn: db.Transacti
             status = SPOOF_DETECTED
             item["result"]["failureReason"] = "REPEATED_PAD_ADVISORIES"
 
-    if status == PASSED:
+    replay_suspected = status == SPOOF_DETECTED and res.get("failureReason") == REPLAY_SUSPECTED
+    if replay_suspected:
+        replays = s.execute(select(func.count()).select_from(db.Attempt).where(
+            db.Attempt.session_id == sess.id, db.Attempt.factor == factor,
+            db.Attempt.reason == REPLAY_SUSPECTED)).scalar_one()
+        _event(s, sess, "MEDIUM", "VOICE_REPLAY_SUSPECTED",
+               f"{factor}: the replay detector alone heard a loudspeaker (try {replays} of {REPLAY_TRIES}); "
+               + ("retry allowed" if replays < REPLAY_TRIES else "another check stands in"))
+        status = "RETRY" if replays < REPLAY_TRIES else INSUFFICIENT_DATA
+
+    if status == "RETRY":
+        item["status"] = "PENDING"
+    elif status == PASSED:
         item["status"] = PASSED
         done = [i["result"] | {"factor": i["factor"]} for i in checklist if i["result"] and i["status"] == PASSED]
         required = [Factor(i["factor"]) for i in checklist]
@@ -355,7 +373,8 @@ def _submit(s, *, sess: db.AuthSession, customer: db.Customer, txn: db.Transacti
         # A genuine customer can trip a spoof check (a stalled camera, bad light), so the first ones only
         # cost a retry; the third in a session ends it and locks the customer pending review.
         spoofs = s.execute(select(func.count()).select_from(db.Attempt).where(
-            db.Attempt.session_id == sess.id, db.Attempt.status == SPOOF_DETECTED)).scalar_one()
+            db.Attempt.session_id == sess.id, db.Attempt.status == SPOOF_DETECTED,
+            or_(db.Attempt.reason.is_(None), db.Attempt.reason != REPLAY_SUSPECTED))).scalar_one()
         if spoofs < SPOOF_ATTEMPTS_BEFORE_LOCK:
             item["status"] = "PENDING"
             _event(s, sess, "MEDIUM", "PRESENTATION_ATTACK_SUSPECTED",
@@ -408,6 +427,15 @@ FACE_UNIFORM_REASONS = {"HEAD_TURN_NOT_OBSERVED", "HEAD_TURN_NOT_CONTINUOUS", "N
                         "NOT_ENOUGH_LIVE_FRAMES", "IDENTITY_CHANGED_DURING_TURN", "FACE_MISMATCH"}
 
 
+def _otp_mode(sess: db.AuthSession) -> str | None:
+    """How the passed one-time code was made: "totp" (authenticator app), "delivered" (email or SMS), or None without one."""
+    for i in sess.checklist:
+        if i["factor"] == "OTP" and i["status"] == PASSED:
+            model = (i.get("result") or {}).get("modelVersion")
+            return "totp" if model == "rfc6238-totp" else "delivered" if model == "delivered-otp" else None
+    return None
+
+
 def _client_result(res: dict, item: dict) -> dict:
     reason = res.get("failureReason")
     if item["factor"] == "FACE" and reason in FACE_UNIFORM_REASONS:
@@ -418,6 +446,8 @@ def _client_result(res: dict, item: dict) -> dict:
         "FACE_TOO_SMALL": "Move closer to the camera.",
         "FACE_UNVERIFIED": FACE_UNVERIFIED,
         "NOT_ENOUGH_SPEECH": "Please read the whole phrase clearly.",
+        "PROMPT_NOT_SPOKEN": "Please read the words and numbers shown, exactly as written.",
+        REPLAY_SUSPECTED: "There was a lot of echo. Hold the phone close, move somewhere with soft furnishings, and read the words again.",
         "TOO_NOISY": "Find a quieter place and try again.",
         "AUDIO_CLIPPED": "Hold the phone a little further away.",
         "CHALLENGE_INCOMPLETE": "Please type the whole phrase and trace the whole line, from the green dot to the red dot.",
@@ -483,7 +513,7 @@ def _resolve(s, sess, txn, customer, tenant, policy: TenantPolicy, verdict: str)
         proof = proofs.issue(tenant_id=tenant.id, customer_ref=customer.external_ref, txn=txn,
                              session_id=sess.id, plan_id=sess.plan_id, factors=passed,
                              risk_band=sess.risk_band, floor=_ctx(sess).policy.actionFloor.value,
-                             ttl_s=policy.proofTtlSeconds, s=s)
+                             ttl_s=policy.proofTtlSeconds, otp_mode=_otp_mode(sess), s=s)
         _learn(s, sess, txn, customer, tenant)
         _teach_phase(s, txn, customer, policy)
         learning_store.record(s, txn, now)
@@ -708,7 +738,8 @@ def review_decision(s, case: db.ReviewCase, approve: bool, operator: db.Operator
         proof = proofs.issue(tenant_id=tenant.id, customer_ref=customer.external_ref, txn=txn,
                              session_id=sess.id, plan_id=sess.plan_id, factors=passed + ["review"],
                              risk_band=sess.risk_band, floor=_ctx(sess).policy.actionFloor.value,
-                             ttl_s=policy.proofTtlSeconds, review_by=f"{case.first_approver},{operator.id}", s=s)
+                             ttl_s=policy.proofTtlSeconds, review_by=f"{case.first_approver},{operator.id}",
+                             otp_mode=_otp_mode(sess), s=s)
         txn.status = "AUTHORIZED"
         out["proofIssued"] = True
         webhooks.emit(s, tenant.id, "transaction.authorized", {

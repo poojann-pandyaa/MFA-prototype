@@ -99,8 +99,12 @@ def client_caller(kind: str):
         rate_limit(f"ip:{request.state.client_ip}:client", 240, 60)
         with db.session() as s:
             row = s.get(db.ClientToken, crypto.hash_token(token))
-            if row is None or row.revoked or row.kind != kind or row.expires_at < time.time():
+            if row is None or row.revoked or row.kind != kind:
                 raise ApiError(401, "TOKEN_INVALID", "token invalid or expired")
+            if row.expires_at < time.time():
+                # a real token whose check simply ran out of time: not a failed sign-in, so not a 401 (the phone app signed the
+                # customer out on it; finding 15, Dec 2026 phone tests)
+                raise ApiError(410, "TOKEN_EXPIRED", "This check timed out. Nothing was sent. Start again from your bank.")
             return ClientCaller(kind=row.kind, tenant_id=row.tenant_id, customer_id=row.customer_id,
                                 session_id=row.session_id, scope=list(row.scope or []), token_id=row.id)
     return dep

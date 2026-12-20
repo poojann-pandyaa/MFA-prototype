@@ -56,7 +56,23 @@ def main() -> int:
         if dest.exists() and sha(dest) == pin.sha256:
             print(f"ok       {pin.path}")
             continue
-        if a.verify or not pin.source.startswith("https://"):
+        if not a.verify and pin.source.startswith("derived: scripts/voice_pad_layer4.py"):
+            try:
+                import onnx  # noqa: F401  (build time only; deploy/ci/fetch-models.sh installs it in a throwaway container)
+            except ImportError:
+                print(f"MISSING  {pin.path}  (needs `pip install onnx==1.24.0`, then python scripts/voice_pad_layer4.py; "
+                      "deploy/ci/fetch-models.sh does both)")
+                bad += 1
+                continue
+            print(f"building {pin.path}")
+            sys.path.insert(0, str(ROOT / "scripts"))
+            import voice_pad_layer4
+            built = voice_pad_layer4.build(models)
+            if sha(built) != pin.sha256:
+                sys.exit(f"REFUSED {pin.path}: the built graph does not match its pin (onnx version?)")
+            continue
+        if a.verify or not pin.source.startswith("https://") or " " in pin.source.strip():
+            # a source with words in it describes where the file came from (an export, not a download): copy it in by hand
             print(f"MISSING  {pin.path}  ({pin.source})" if not dest.exists() else f"MISMATCH {pin.path}")
             bad += 1
             continue
@@ -96,6 +112,21 @@ def main() -> int:
             for name, digest in artifacts.ASR_PINS.items():
                 member = f"{Path(artifacts.ASR_DIR).name}/{name}"
                 place(asr / name, z.read(member), digest)
+
+    asr_in = models / artifacts.ASR_IN_DIR
+    if all((asr_in / n).exists() and sha(asr_in / n) == d for n, d in artifacts.ASR_IN_PINS.items()):
+        print(f"ok       {artifacts.ASR_IN_DIR}/ ({len(artifacts.ASR_IN_PINS)} files)")
+    elif a.verify:
+        print(f"MISSING  {artifacts.ASR_IN_DIR}/")
+        bad += 1
+    else:
+        print(f"fetching {artifacts.ASR_IN_DIR}/")
+        data = download(artifacts.ASR_IN_ZIP_URL)
+        if hashlib.sha256(data).hexdigest() != artifacts.ASR_IN_ZIP_SHA256:
+            sys.exit("REFUSED Indian-English speech-recognition model archive: sha256 mismatch")
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for name, digest in artifacts.ASR_IN_PINS.items():
+                place(asr_in / name, z.read(f"{Path(artifacts.ASR_IN_DIR).name}/{name}"), digest)
 
     if not a.no_llm:
         rel, url, digest = LLM

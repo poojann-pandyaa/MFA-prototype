@@ -592,7 +592,8 @@ def fetch_proof(txn_id: str, caller: TenantCaller = Depends(require_scope("trans
                             session_id=sess.id, plan_id=sess.plan_id,
                             factors=passed + (["review"] if review else []),
                             risk_band=sess.risk_band, floor=sess.context["policy"]["actionFloor"],
-                            ttl_s=policy.proofTtlSeconds, review_by=review_by, s=s)
+                            ttl_s=policy.proofTtlSeconds, review_by=review_by,
+                            otp_mode=orchestrator._otp_mode(sess), s=s)
 
 
 @router.post("/transactions/{txn_id}/cancel")

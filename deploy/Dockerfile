@@ -67,8 +67,11 @@ COPY --chown=root:root models/voice models/voice
 # container's filesystem is read-only, so make the copy now (a development run on a writable disk makes it by itself)
 RUN cp models/voice/ecapa/label_encoder.txt models/voice/ecapa/label_encoder.ckpt
 USER amfa
+# every model the voice service loads, so a missing one stops the build instead of quietly turning a check off
 RUN python -c "from amfa.common import artifacts as a; a.verified('voice/pre_trained_DF_RawNet2.pth'); \
-a.verify_directory(a.ECAPA_DIR, a.ECAPA_PINS); a.verify_directory(a.ASR_DIR, a.ASR_PINS)"
+a.verified('voice/w2v2_aasist/w2v2-aasist.onnx'); a.verified('voice/w2v2_aasist/w2v2-aasist-l4.onnx'); \
+a.verify_directory(a.ECAPA_DIR, a.ECAPA_PINS); a.verify_directory(a.ASR_DIR, a.ASR_PINS); \
+a.verify_directory(a.ASR_IN_DIR, a.ASR_IN_PINS)"
 EXPOSE 8102
 HEALTHCHECK --interval=15s --timeout=3s --start-period=90s CMD \
   python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8102/health',timeout=2).status==200 else 1)"

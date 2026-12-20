@@ -19,6 +19,7 @@ from amfa.factors.voice.gallery import SpeakerGallery, identify
 
 FACTOR = "VOICE"
 MIN_VOICED_S = 1.0
+MIN_SPEECH_S = 0.6          # seconds with a voice's pitch (media.speech_seconds); silence, breathing and rustle score 0
 MAX_CLIPPED = 0.01
 MIN_SNR_DB = 8.0
 ENROLL_CONSISTENCY_MIN = 0.30
@@ -44,7 +45,7 @@ web.install(app, body_limits=[("/factor/", 32 * 1024 * 1024)])
 
 
 def _quality_problem(q: dict) -> str | None:
-    if q["voicedS"] < MIN_VOICED_S:
+    if q["voicedS"] < MIN_VOICED_S or q.get("speechS", 0.0) < MIN_SPEECH_S:
         return "NOT_ENOUGH_SPEECH"
     if q["clippedRatio"] > MAX_CLIPPED:
         return "AUDIO_CLIPPED"
@@ -76,8 +77,21 @@ def enroll(req: EnrollRequest) -> EnrollResult:
     if len(set(digests)) != len(digests):
         return EnrollResult(factor=FACTOR, enrolled=False, reason="DUPLICATE_SAMPLES", latencyMs=ms())
 
+    sentences = None
+    if vm.PROMPT_CHECK != "off":
+        sentences = [vm.asr().check_sentence(w) for w, _, _ in decoded]
+        if vm.PROMPT_CHECK == "enforce" and not all(x["spoken"] for x in sentences):
+            return EnrollResult(factor=FACTOR, enrolled=False, reason="SENTENCE_NOT_SPOKEN",
+                                quality={"sentenceRecall": [x["recall"] for x in sentences]}, latencyMs=ms())
+
+    checks = [vm.spoof_check(w) for w, _, _ in decoded]
+    pads = [c["score"] for c in checks]
+    spoofed = sum(c["spoof"] for c in checks)
+    if vm.PAD_MODE == "on" and spoofed * 2 >= len(checks):    # most of the setup recordings sound played back or synthetic
+        return EnrollResult(factor=FACTOR, enrolled=False, reason="REJECTED_SPOOF",
+                            quality={"padScores": [round(p, 3) for p in pads],
+                                     "spoofWhy": [c["why"] for c in checks]}, latencyMs=ms())
     embs = [vm.speaker().embed(w) for w, _, _ in decoded]
-    pads = [vm.pad().score(w) for w, _, _ in decoded]
     sims = [float(embs[i] @ embs[j]) for i in range(len(embs)) for j in range(i + 1, len(embs))]
     if min(sims) < ENROLL_CONSISTENCY_MIN:
         return EnrollResult(factor=FACTOR, enrolled=False, reason="INCONSISTENT_SPEAKER",
@@ -91,15 +105,22 @@ def enroll(req: EnrollRequest) -> EnrollResult:
     return EnrollResult(factor=FACTOR, enrolled=True, modelVersion=vm.speaker().version,
                         quality={"samples": len(embs), "minPairSimilarity": round(min(sims), 3),
                                  "padScores": [round(p, 3) for p in pads],
-                                 "voicedS": [q["voicedS"] for _, _, q in decoded]},
+                                 "voicedS": [q["voicedS"] for _, _, q in decoded],
+                                 "speechS": [q.get("speechS") for _, _, q in decoded],
+                                 **({"sentenceRecall": [x["recall"] for x in sentences]} if sentences else {})},
                         latencyMs=ms())
 
 
-def _pad_verdict(score: float) -> str:
-    """SHADOW while the anti-spoof model only reports (models.PAD_MODE); the session never counts it as a spoof warning."""
+def _pad_verdict(check: dict) -> str:
+    """SHADOW while the anti-spoof checks only report (models.PAD_MODE); the session never counts it as a spoof warning."""
     if vm.PAD_MODE == "shadow":
         return "SHADOW"
-    return "BONAFIDE" if score > vm.PAD_THRESHOLD else "SPOOF"
+    return "SPOOF" if check["spoof"] else "BONAFIDE"
+
+
+def _anti_spoof(check: dict) -> dict:
+    """What the decision rested on, for the record: which check, if any, called it a spoof, and the replay detector's score."""
+    return {k: check[k] for k in ("why", "replayScore", "replayThreshold")}
 
 
 @app.post("/factor/verify", response_model=FactorResult, dependencies=[Depends(internal_auth)])
@@ -128,15 +149,20 @@ def verify(req: VerifyRequest) -> FactorResult:
     if hit:
         return result(SPOOF_DETECTED, hit, livenessPassed=False)
 
-    pad_score = vm.pad().score(wav)
+    check = vm.spoof_check(wav)
+    pad_score = check["score"]
     shadow = vm.PAD_MODE == "shadow"
-    bonafide = shadow or pad_score > vm.PAD_THRESHOLD            # in shadow the anti-spoof score decides nothing
-    pad = PadResult(ran=True, verdict=_pad_verdict(pad_score),
+    bonafide = shadow or not check["spoof"]                       # in shadow the anti-spoof checks decide nothing
+    pad = PadResult(ran=True, verdict=_pad_verdict(check),
                     score=round(pad_score, 4), threshold=round(vm.PAD_THRESHOLD, 4),
-                    model=vm.pad().version, mode=req.padMode)
+                    model=check["model"], mode=req.padMode)
     common = dict(livenessPassed=None if shadow else bonafide, livenessScore=round(pad_score, 4), pad=pad)
     if not bonafide and req.padMode is PadMode.TERMINAL:
-        return result(SPOOF_DETECTED, "PRESENTATION_ATTACK_DETECTED", **common)
+        # The replay detector alone (W2V2-AASIST heard a real voice) can take a real voice in an echoey room for a loudspeaker,
+        # so it gets its own reason: the session offers a retry and then another check, and never counts it towards the spoof
+        # lock (core/orchestrator.py). Synthetic speech stays PRESENTATION_ATTACK_DETECTED.
+        reason = "REPLAY_SUSPECTED" if check["why"] == "REPLAYED" else "PRESENTATION_ATTACK_DETECTED"
+        return result(SPOOF_DETECTED, reason, detail={"antiSpoof": _anti_spoof(check)}, **common)
 
     prompt_result = None
     prompt = str(req.challenge.get("prompt", ""))
@@ -144,7 +170,8 @@ def verify(req: VerifyRequest) -> FactorResult:
         prompt_result = vm.asr().check(wav, prompt)
         prompt_result["mode"] = vm.PROMPT_CHECK
         if not prompt_result["spoken"] and vm.PROMPT_CHECK == "enforce":
-            return result(FAILED, "PROMPT_NOT_SPOKEN", detail={"quality": q, "prompt": prompt_result}, **common)
+            return result(FAILED, "PROMPT_NOT_SPOKEN", detail={"quality": q, "prompt": prompt_result,
+                                                                "antiSpoof": _anti_spoof(check)}, **common)
 
     emb = vm.speaker().embed(wav)
     hit = guard.check(req.tenantId, req.userId, "-", emb)
@@ -153,7 +180,7 @@ def verify(req: VerifyRequest) -> FactorResult:
     guard.remember(req.tenantId, req.userId, digest, emb)
 
     score = float(np.asarray(template["voiceprint"], dtype=np.float32) @ emb)
-    detail = {"quality": q}
+    detail = {"quality": q, "antiSpoof": _anti_spoof(check)}
     if prompt_result is not None:
         detail["prompt"] = prompt_result
     if score < vm.MATCH_THRESHOLD:
@@ -193,10 +220,10 @@ def identify_voice(req: IdentifyRequest) -> dict:
     if problem:
         return out("REJECTED_INPUT", problem, quality=q)
 
-    pad_score = vm.pad().score(wav)
-    bonafide = vm.PAD_MODE == "shadow" or pad_score > vm.PAD_THRESHOLD
-    pad = {"verdict": _pad_verdict(pad_score), "score": round(pad_score, 4),
-           "threshold": round(vm.PAD_THRESHOLD, 4), "mode": req.padMode.value}
+    check = vm.spoof_check(wav)
+    bonafide = vm.PAD_MODE == "shadow" or not check["spoof"]
+    pad = {"verdict": _pad_verdict(check), "score": round(check["score"], 4),
+           "threshold": round(vm.PAD_THRESHOLD, 4), "mode": req.padMode.value, **_anti_spoof(check)}
     if not bonafide and req.padMode is PadMode.TERMINAL:
         return out("REJECTED_SPOOF", "PRESENTATION_ATTACK_DETECTED", pad=pad)
 
@@ -226,4 +253,6 @@ def health() -> dict:
     return {"service": "voice", "status": "up" if all(a["verified"] for a in pins) else "degraded",
             "models": pins, "matchThreshold": vm.MATCH_THRESHOLD, "padThreshold": vm.PAD_THRESHOLD,
             "identThreshold": vm.IDENT_THRESHOLD, "identMargin": vm.IDENT_MARGIN,
-            "padDefaultMode": "advisory", "padMode": vm.PAD_MODE, "promptCheck": vm.PROMPT_CHECK, "store": store.ping()}
+            "padDefaultMode": "terminal", "padMode": vm.PAD_MODE, "padModel": vm.PAD_MODEL,
+            "replayDetector": (vm.replay_head().version if vm.replay_head() is not None
+                               and getattr(vm.pad(), "layer4", False) else None), "promptCheck": vm.PROMPT_CHECK, "store": store.ping()}

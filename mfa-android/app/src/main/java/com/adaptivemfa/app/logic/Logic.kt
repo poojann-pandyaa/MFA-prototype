@@ -207,6 +207,7 @@ fun setupReason(reason: String): String = when (reason) {
     "TOO_NOISY" -> "Find a quieter place and try again."
     "AUDIO_CLIPPED" -> "Hold the phone a little further away."
     "INCONSISTENT_SPEAKER" -> "The three recordings didn't sound like the same voice. Try again."
+    "SENTENCE_NOT_SPOKEN" -> "We couldn't hear the sentence. Read it aloud exactly as shown."
     "DUPLICATE_SAMPLES" -> "Those samples were identical. Please do each one for real."
     "REJECTED_SPOOF" -> "We couldn't tell a live voice was speaking. Speak to the phone directly."
     "KEYSTROKE_SAMPLES_MISSING", "NOT_ENOUGH_USABLE_SAMPLES" ->

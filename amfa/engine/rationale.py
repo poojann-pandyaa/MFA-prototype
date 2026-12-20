@@ -65,7 +65,7 @@ CUSTOMER_REASONS = {
     "velocity_1h": "several payments in a short time", "velocity_24h": "several payments today",
     "new_payees_24h": "new payees were added today", "payee_seen": "this payee has not been paid before",
     "payee_age_days": "this payee was added recently", "device_seen": "this device is new to your account",
-    "device_age_days": "this device is new to your account", "network_seen": "you are on an unfamiliar network",
+    "device_age_days": "you started using this device in the last few days", "network_seen": "you are on an unfamiliar network",
     "place_seen": "you are in an unfamiliar place", "place_changed": "your location has changed",
     "country_changed": "your location has changed", "hour_deviation": "this is an unusual time for you",
     "is_night": "this is an unusual time for you", "sim_changed_hours": "your SIM was changed recently",
@@ -75,6 +75,14 @@ CUSTOMER_REASONS = {
 }
 SCAM_WARNING_FROM = "T2"
 MONEY_TYPES = {TxnType.TRANSFER, TxnType.PAYMENT, TxnType.CARD_NOT_PRESENT}
+
+
+def _customer_reason(key: str, f: Optional[dict]) -> str:
+    """The sentence for a reason. A phone first seen this week is "new to your account" only if it has never been used for a
+    verified payment; one used minutes ago is not new to the customer, whatever its age (finding 4, Dec 2026 phone tests)."""
+    if key == "device_age_days" and f is not None and f.get("device_seen") == 0:
+        return CUSTOMER_REASONS["device_seen"]
+    return CUSTOMER_REASONS[key]
 
 
 def _holds(key: str, f: dict) -> bool:
@@ -109,7 +117,7 @@ def customer_notice(plan: Plan, txn_type: TxnType, features: Optional[dict] = No
                       + (" and a one-time code, because this is a sensitive change" if extra else "") + ".")
         warn = txn_type in MONEY_TYPES and (plan.scamRisk or extra)
         return {"reason": reason, "scamWarning": warn, "underReview": plan.escalate == "MANUAL_REVIEW"}
-    why = list(dict.fromkeys(CUSTOMER_REASONS[k] for k, _ in plan.riskReasons
+    why = list(dict.fromkeys(_customer_reason(k, features) for k, _ in plan.riskReasons
                              if k in CUSTOMER_REASONS and (features is None or _holds(k, features))))
     if features and features.get("payee_risk_flag") == 1:       # a hard sign is always worth saying, whatever the model ranked first
         why.insert(0, CUSTOMER_REASONS["payee_risk_flag"])

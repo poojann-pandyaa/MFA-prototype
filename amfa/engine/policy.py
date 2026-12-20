@@ -274,7 +274,9 @@ class TenantPolicy(BaseModel):
     # authenticator app the customer sets up; any mix. A method left out is neither offered nor accepted.
     otpMethods: list[OtpMethod] = Field(default_factory=lambda: [OtpMethod.EMAIL, OtpMethod.SMS, OtpMethod.AUTHENTICATOR],
                                         min_length=1)
-    padModes: dict[str, str] = Field(default_factory=lambda: {"FACE": "advisory", "VOICE": "advisory"})
+    # voice spoofs are refused outright: its anti-spoof model is calibrated on phone audio (models.PAD_THRESHOLD), and an
+    # advisory verdict let a spoof pass once before PAD_FLAGS_BEFORE_BLOCK stopped the session
+    padModes: dict[str, str] = Field(default_factory=lambda: {"FACE": "advisory", "VOICE": "terminal"})
     attemptBudget: dict[str, int] = Field(default_factory=lambda: {
         "OTP": 3, "UEBA": 2, "FACE": 2, "VOICE": 2})
     sessionTtlSeconds: int = Field(default=300, ge=60, le=900)
