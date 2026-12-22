@@ -12,7 +12,7 @@ For whoever picks this up next. Read this first, then `plan.md`.
 - **It has not been compiled yet.** No LaTeX is installed on the laptop it was written on. A script checked brace and
   environment balance, table cells, special characters, labels, images and inputs, and found nothing, but the first Overleaf
   build may still show small errors. See "Building" below.
-- Team, roles and guides are settled (`plan.md`, "Team and guides"). Dheeraj's role is still open (Q3).
+- Team, roles and guides are settled (`plan.md`, "Team and guides"). Dheeraj's role: a separate risk model and its integration (Q3).
 
 ## Rules to keep
 
@@ -81,7 +81,7 @@ Who can answer is a suggestion. Status: open until filled.
 |---|---|---|---|---|
 | Q1 | Project ID or code (or "none assigned"); programme name; academic year / batch | `frontmatter/control.tex` 9, 10; `sections/01-overview.tex` 5, 7 | Preet / PE coordinator | answered 22 Dec: M.Tech and iM.Tech; batch 2025–2027; project ID CSE/DAS 801 |
 | Q2 | Official start, end and final submission dates; planned milestones, if any were set; date the next batch starts | `sections/01-overview.tex` 10; `sections/11-sprints.tex` 13; `appendices/j-timeline.tex` 4; `frontmatter/control.tex` 18 | Preet / guide | answered 23 Dec: start 12 Aug 2026; end and final submission 23 Dec 2026; no planned milestones (followed the sprints); next batch start not known |
-| Q3 | Dheeraj's role (git shows he merged the DemoPay UPI scam model into the risk model) | `sections/01-overview.tex` 34; `appendices/b-contacts.tex` 12 | Dheeraj | answered 22 Dec: a separate risk model (UPI scams) and its integration |
+| Q3 | Dheeraj's role (git shows he merged the DemoPay UPI scam model into the risk model) | `sections/01-overview.tex` 34; `appendices/b-contacts.tex` 12 | Dheeraj | answered 22 Dec: a separate risk model and its integration |
 | Q4 | Confirm Dr. V Sridhar as approver (department / coordinator) | `frontmatter/control.tex` 15; `appendices/b-contacts.tex` 17 | Preet / guide | answered 22 Dec: Dr. V Sridhar, co-ordinator |
 | Q5 | Where the final project report is; the commit or date of the final submission; any poster, paper or publication; viva or examiner feedback | `sections/14-demo.tex` 4, 9, 11; `sections/06-codebase.tex` 12 | Team | answered 23 Dec: report in the repo (docs/handover); final submission = last commit on main at handover; no poster or paper; no viva feedback yet |
 | Q6 | Guide meetings: dates or count, how often updates went, whether minutes were kept | `sections/11-sprints.tex` 20, 23 | Abhijeet | answered 23 Dec: weekly meetings with the guides; no minutes kept |
@@ -111,8 +111,8 @@ Q12 (the quick checks) was answered and is not a placeholder. Line numbers move 
 
 - **Compiling:** on Overleaf (no LaTeX on the laptop).
 - **Placeholders:** visible `\fillin` markers, tracked in the table above; `\finaltrue` refuses to build while any is left.
-- **Demo video (row 14.3, Mandatory):** recorded by Devdeep Sarkar on 23 Dec 2026 and kept in a Google Drive folder (link in
-  14.3), not in git. The folder must stay shared as "anyone with the link can view", because the repository is public.
+- **Demo video (row 14.3, Mandatory):** recorded by Devdeep Sarkar on 23 Dec 2026; 269 MB, so not in git (GitHub's
+  limit is 100 MB). It is on the GitHub Release `handover-2026-12` with `Project_Report.pdf`, and in a Google Drive folder (links in 14.3). The folder must stay shared as "anyone with the link can view", because the repository is public.
 - **Setup walkthrough (row 20.7, Mandatory):** written in the report as Appendix K (setup from a fresh clone and a tour of
   the code). The checklist row says "recorded"; Q16 is to confirm with the guide whether the written version is enough.
 - **Screenshots** live in `latex/figures/screenshots/` so the Overleaf zip has them (moved from `evidence/screenshots/`).
@@ -181,3 +181,4 @@ the report as a risk (12.6) and open item 2.
 | 22 Dec 2026 | Devdeep | Filled answers from Devdeep: Q1, Q3, Q4, Q7, Q8, Q9, Q10, Q14, Q16 in full; Q2, Q5, Q6, Q11, V1 in part (see the table). Q13 and Q19 still open. PR #27 is merged into main |
 | 23 Dec 2026 | Devdeep | Filled Q2, Q5, Q6, Q11, Q13 and Q19 from Abhijeet's and Poojan's answers. Only V1 (demo video link) is left |
 | 23 Dec 2026 | Devdeep | Demo video link added (Google Drive folder). No placeholders are left |
+| 23 Dec 2026 | Devdeep | Video (269 MB) goes on the GitHub Release `handover-2026-12` with Project_Report.pdf; PDF also committed in docs/handover. Dheeraj's role reworded |

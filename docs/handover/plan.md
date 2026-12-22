@@ -25,7 +25,7 @@ Adaptive MFA is a Project Elective (PE) at IIIT Bangalore, done by seven student
 | Abhijeet Rai | Project leader (student coordinator); status updates to the guides; face auth model; decision model; Android app |
 | Chahak Agarwal | Voice auth model; band switch; architecture |
 | Devdeep Sarkar | UEBA and app integration; phone tests and fixes (#27), incl. voice check |
-| Dheeraj Muppiri | A separate risk model (UPI scams) and its integration into the platform |
+| Dheeraj Muppiri | A separate risk model and its integration into the platform |
 | Lanka Lakshmisivani Reddy | UEBA (behaviour) |
 | Poojan Pandya | Face auth model; decision model; Android app |
 | Preet Chandrakar | Voice auth model; band switch; architecture |
@@ -107,7 +107,7 @@ ours ("Filled in for Adaptive MFA").
 
 ### 1. Project overview
 1.1 title ☑, ID CSE/DAS 801 · 1.2 description from the README intro ☑ · 1.3 ☑ M.Tech and iM.Tech, 2025–2027 · 1.4 seven members and roles from "Team and guides" ☑, Abhijeet
-named as project leader (Dheeraj: a separate risk model for UPI scams and its integration; rolls and emails only in sir's copy) · 1.5 Prof. Mohan Ram C (guide, adjunct faculty),
+named as project leader (Dheeraj: a separate risk model and its integration; rolls and emails only in sir's copy) · 1.5 Prof. Mohan Ram C (guide, adjunct faculty),
 Prof. Sundar N (co-guide), PE enrolment under Dr. V Sridhar, no external sponsor ☑ · 1.6 first commit 22 Aug 2026, last merge 20 Dec 2026; official start 12 Aug 2026, end and final submission 23 Dec 2026 ☑ · 1.7 GitHub repo link ☑ ·
 1.8 working prototype on the college VM (production and testing stacks), all data simulated ☑.
 
@@ -186,7 +186,7 @@ Android known limits (rechecked in the December phone test round). 13.6 ☑ no G
 items are the tracker.
 
 ### 14. Demo and presentation
-14.1 ☑ this report, in the repo (`docs/handover/`) · 14.2 ☑ `docs/presentation/Adaptive-MFA-Presentation.pdf` · 14.3 ☑ demo video recorded by Devdeep Sarkar (23 Dec), in a Google Drive folder, linked in the report · 14.4 ☑ Appendix L (`latex/figures/screenshots/`) · 14.5 ◐
+14.1 ☑ this report, in the repo (`docs/handover/`) · 14.2 ☑ `docs/presentation/Adaptive-MFA-Presentation.pdf` · 14.3 ☑ demo video recorded by Devdeep Sarkar (23 Dec), on the GitHub Release `handover-2026-12` and in a Google Drive folder · 14.4 ☑ Appendix L (`latex/figures/screenshots/`) · 14.5 ◐
 `docs/demo-script.md`, `docs/flow.md`, `mfa-android/README.md` · 14.6 N/A, no poster or paper · 14.7 ☑ seeded demo customers; say where the
 shared demo password is documented, do not write it · 14.8 ◐ no viva feedback yet.
 
@@ -256,7 +256,7 @@ is invented.
 |---|---|---|---|
 | Q1 | Project ID, programme, academic year | Document Control fields, 1.1, 1.3 | Yes (template fields). "No ID assigned" is a fine answer **Answered 22 Dec:** CSE/DAS 801; M.Tech and iM.Tech; 2025–2027 |
 | Q2 | Official start, end, final submission dates | 1.6 | Yes **Answered 23 Dec:** start 12 Aug 2026, end and final submission 23 Dec 2026, no planned milestones |
-| Q3 | Dheeraj's role (git: merged the UPI-scam model into the risk model) | 1.4, Appendix B | Yes **Answered 22 Dec:** a separate risk model (UPI scams) and its integration |
+| Q3 | Dheeraj's role (git: merged the UPI-scam model into the risk model) | 1.4, Appendix B | Yes **Answered 22 Dec:** a separate risk model and its integration |
 | Q4 | Is Dr. V Sridhar the approver (coordinator)? Is there an incoming batch? | Document Control, Approval table, Sign-Off, Appendix B, 27.x | Approver yes; incoming batch can stay blank. **Answered 22 Dec:** Dr. V Sridhar, co-ordinator |
 | Q5 | Final report location; paper, viva feedback (demo video and setup walkthrough are now decided, see `handoff.md`) | 14.1, 14.6, 14.8 | 14.1 yes; 14.6 and 14.8 can be "none" **Answered 23 Dec:** report in the repo; final submission = last commit on main at handover; no paper; no viva feedback yet |
 | Q6 | Guide meeting dates or notes | 11.2.2 "Daily / weekly updates", 11.2.5 "Meeting minutes with guide / sponsor" | Asked; "minutes not kept" is acceptable if true. (20.6 is about handover sessions with the incoming team, not guide meetings) **Answered 23 Dec:** weekly; no minutes kept |
