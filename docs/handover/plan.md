@@ -22,17 +22,19 @@ Adaptive MFA is a Project Elective (PE) at IIIT Bangalore, done by seven student
 
 | Member | Work |
 |---|---|
-| Abhijeet Rai | Project leader (student coordinator); face auth model; decision model; Android app |
+| Abhijeet Rai | Project leader (student coordinator); status updates to the guides; face auth model; decision model; Android app |
 | Chahak Agarwal | Voice auth model; band switch; architecture |
-| Devdeep Sarkar | UEBA (behaviour) |
-| Dheeraj Muppiri | to confirm (Q3) |
+| Devdeep Sarkar | UEBA and app integration; phone tests and fixes (#27), incl. voice check |
+| Dheeraj Muppiri | A separate risk model (UPI scams) and its integration into the platform |
 | Lanka Lakshmisivani Reddy | UEBA (behaviour) |
 | Poojan Pandya | Face auth model; decision model; Android app |
 | Preet Chandrakar | Voice auth model; band switch; architecture |
 
 - **Guide:** Prof. Mohan Ram C (adjunct faculty).
-- **Co-guide:** Prof. Sundar N (also the owner of the PHC-001 template).
-- **PE enrolment:** under Dr. V Sridhar.
+- **Co-guide:** Prof. Sundar N.
+- **Co-ordinator:** Dr. V Sridhar (PE enrolment; approver of the document).
+- **IT contact (owner of the VM):** M K Durai Murugan, Sr. IT & IS Manager, IIITB.
+- Guides', co-ordinator's and IT contact's emails are in the private file only, like the team's.
 - **How meetings ran:** Abhijeet gave the guides quick status updates; in the meetings each member reported their own part.
 
 Commit counts in git do not show who did the work (some members have few or no commits because work was shared and merged
@@ -98,15 +100,15 @@ docs/handover/
 ☑ have it · ◐ partly · ☐ missing · N/A · **Q*n*** waits for question *n* below.
 
 ### Front matter
-Project name: "Adaptive MFA: risk-based multi-factor authentication for bank transactions". Programme, batch **Q1**.
-Version 1.0, Draft for review. Reviewer (project guide): Prof. Mohan Ram C. Approver (department / coordinator): Dr. V Sridhar,
-to confirm (**Q4**). Prepared by: the outgoing team, with Abhijeet Rai as representative. Revision history: keep sir's two rows and add
+Project name: "Adaptive MFA: risk-based multi-factor authentication for bank transactions". Programme: M.Tech and iM.Tech, Project Elective; batch 2025–2027 (**Q1** answered).
+Version 1.0, Draft for review. Reviewer (project guide): Prof. Mohan Ram C. Approver (department / coordinator): Dr. V Sridhar
+(co-ordinator; **Q4** answered). Prepared by: the outgoing team, with Abhijeet Rai as representative. Revision history: keep sir's two rows and add
 ours ("Filled in for Adaptive MFA").
 
 ### 1. Project overview
-1.1 title ☑, ID **Q1** · 1.2 description from the README intro ☑ · 1.3 **Q1** · 1.4 seven members and roles from "Team and guides" ☑, Abhijeet
-named as project leader (Dheeraj **Q3**; rolls and emails only in sir's copy) · 1.5 Prof. Mohan Ram C (guide, adjunct faculty),
-Prof. Sundar N (co-guide), PE enrolment under Dr. V Sridhar, no external sponsor ☑ · 1.6 first commit 22 Aug 2026, last merge 20 Dec 2026, official dates **Q2** · 1.7 GitHub repo link ☑ ·
+1.1 title ☑, ID CSE/DAS 801 · 1.2 description from the README intro ☑ · 1.3 ☑ M.Tech and iM.Tech, 2025–2027 · 1.4 seven members and roles from "Team and guides" ☑, Abhijeet
+named as project leader (Dheeraj: a separate risk model for UPI scams and its integration; rolls and emails only in sir's copy) · 1.5 Prof. Mohan Ram C (guide, adjunct faculty),
+Prof. Sundar N (co-guide), PE enrolment under Dr. V Sridhar, no external sponsor ☑ · 1.6 first commit 22 Aug 2026, last merge 20 Dec 2026; official start 12 Aug 2026, end and final submission 23 Dec 2026 ☑ · 1.7 GitHub repo link ☑ ·
 1.8 working prototype on the college VM (production and testing stacks), all data simulated ☑.
 
 ### 2. README
@@ -156,7 +158,7 @@ backup job; document a `pg_dump` procedure · 8.7 ◐ architecture §7 → Appen
 stacks · 9.4 ☑ Jenkins (checkout, static checks, CI image, tests, deploy testing, deploy production, publish release) and
 GitHub Actions (ci, android, sdk, release) · 9.5 ◐ no bought domain; Caddy's own internal certificates, renewed automatically ·
 9.6 ◐ health endpoints and Docker logs, no alerting · 9.7 ☑ `deploy/ci-deploy.sh` rolls back to the last good commit · 9.8 ☑
-no cost; the VM end date is the expiry (**Q8**).
+no cost; the VM end date is the expiry, not known yet (**Q8** answered).
 
 ### 10. Testing
 10.1/10.2 ☑ 58 Python test files (~843 tests), Android JVM tests, one Android UI test · 10.3 ☑ README "Testing and evaluation" ·
@@ -168,26 +170,28 @@ Android test count: README says 138, `mfa-android/README.md` says 131 (**Q12**).
 ### 11. Sprints
 No board. We have branches, 27 PRs, commits per month (Aug 2, Sep 6, Oct 70, Nov 46, Dec 71) and dated plan docs.
 Rough phases: Aug–Sep separate modules; Oct integration and customer app; Nov risk model, Android, band switch, new-customer
-learning; Dec CI/CD, VM, fixes. 11.1.x ◐, 11.1.5 → Appendix J, 11.2.2 / 11.2.5 **Q6**.
+learning; Dec CI/CD, VM, fixes. 11.1.x ◐, 11.1.5 ☑ → Appendix J (no planned milestones; the work followed the sprints), 11.2.2 / 11.2.5 ☑ weekly meetings with
+the guides, no minutes kept.
 
 ### 12. Roadmap
 12.1/12.2 ☑ architecture §5, `docs/ai-approach.md` §6, `docs/customer-limit.md` §4 · 12.3 top five for the next batch ·
 12.4 ◐ rough person-week estimates · 12.5 tech debt: no migrations, no linter, flaky test, large Docker build contexts, slow
 local LLM, web SDK without E2E · 12.6 risks: VM is temporary, repo on a personal account, fairness gate fails for older
-customers, no real fraud labels, one voice model file not downloadable (**Q9**).
+customers, no real fraud labels, the trained risk model folder only on the VM (open item 2).
 
 ### 13. Known issues
 Fairness gate (older customers about 2.3 against a limit of 1.25; model activated by hand), voice refusals with background
 speech or echo, first-use trust of the E2E key, web SDK sends plain payloads, slow local LLM against the 8 s timeout,
-Android known limits (to recheck: phone testing has happened since). 13.6 **Q7**.
+Android known limits (rechecked in the December phone test round). 13.6 ☑ no GitHub Issues; 13.1–13.5 and the open
+items are the tracker.
 
 ### 14. Demo and presentation
-14.1 **Q5** · 14.2 ☑ `docs/presentation/Adaptive-MFA-Presentation.pdf` · 14.3 mandatory: the teammate records the demo video; link to it once uploaded · 14.4 ☑ Appendix L (`latex/figures/screenshots/`) · 14.5 ◐
-`docs/demo-script.md`, `docs/flow.md`, `mfa-android/README.md` · 14.6 **Q5** · 14.7 ☑ seeded demo customers; say where the
-shared demo password is documented, do not write it · 14.8 **Q5**.
+14.1 ☑ this report, in the repo (`docs/handover/`) · 14.2 ☑ `docs/presentation/Adaptive-MFA-Presentation.pdf` · 14.3 ☑ demo video recorded by Devdeep Sarkar (23 Dec), in a Google Drive folder, linked in the report · 14.4 ☑ Appendix L (`latex/figures/screenshots/`) · 14.5 ◐
+`docs/demo-script.md`, `docs/flow.md`, `mfa-android/README.md` · 14.6 N/A, no poster or paper · 14.7 ☑ seeded demo customers; say where the
+shared demo password is documented, do not write it · 14.8 ◐ no viva feedback yet.
 
 ### 15. Access and credentials
-Where and who holds only: GitHub repo (owner's personal account, collaborators), VM access (**Q8**), Jenkins admin (env file on
+Where and who holds only: GitHub repo (owner's personal account, collaborators), VM access (one shared login, held by Poojan Pandya), Jenkins admin (env file on
 the VM), Jenkins' GitHub token, admin console password (env file on the VM). 15.1.5 ☐ all on student accounts · 15.2.1 ◐ scan
 history · 15.2.3 / 15.2.4 ☐ after acceptance.
 
@@ -200,38 +204,40 @@ release notes · 16.4 ◐ semver in practice · 16.5 ◐ APKs on GitHub Releases
 practice, not written down · 17.4 ◐ PR template only · 17.5 ◐ short onboarding list in the doc.
 
 ### 18. GitHub hygiene
-18.1 **Q7** · 18.2 ☑ no TODOs in code · 18.3 ☐ about 30 remote branches, most merged · 18.4 **Q7** · 18.5 ☑ · 18.6 ☐ personal
-account · 18.7 **Q7**.
+18.1 N/A, GitHub Issues not used · 18.2 ☑ no TODOs in code · 18.3 ☐ about 30 remote branches, most merged · 18.4 ☑ no open PRs (#10 to #27 merged or closed) · 18.5 ☑ · 18.6 ☐ personal
+account · 18.7 ☐ no description or topics (open item 8).
 
 ### 19. Licence and IP
-19.1 ☐ no LICENSE; `pyproject.toml` says "Proprietary" · 19.2 ◐ `NOTICE.ueba` (MIT) has blanks · 19.3 IIITB policy, to confirm ·
-19.4 N/A, no sponsor · 19.5 ◐ LCC-FASD, VoxCeleb, ASVspoof terms (**Q10**) · 19.6 to confirm.
+19.1 ☐ no LICENSE; `pyproject.toml` says "Proprietary" · 19.2 ◐ `NOTICE.ueba` (MIT) has blanks · 19.3 ☑ shared between IIIT Bangalore and the student team ·
+19.4 N/A, no sponsor · 19.5 ◐ LCC-FASD, VoxCeleb, ASVspoof terms; team recordings by informal agreement (**Q10** answered) · 19.6 N/A,
+not required for the Project Elective.
 
 ### 20. Handover notes
 20.1 short, pointing to `docs/decision.md` · 20.2 challenges: llama.cpp crashing on the VM's older CPU, append-only tables vs
 the retention purge, a model trained only on simulated data, replay detection for voice, webhooks unable to reach the VM
 (Jenkins polls instead) · 20.3 lessons · 20.4 tips · 20.5 things to avoid (editing files on the VM: Jenkins resets it to
-`main`) · 20.6 **Q6** · 20.7 mandatory: `setup-walkthrough.md` (written by us) plus a recording made from its script · 20.8 **Q11**.
+`main`) · 20.6 ☐ to be held with the incoming batch · 20.7 ☑ written walkthrough (Appendix K), accepted by the guide in place of a recording · 20.8 ☑ whole team, until
+30 Jun 2027.
 
 ### 21. Miscellaneous
 21.1 ☑ `deploy/Dockerfile`, compose files (mandatory) · 21.2 ☑ `deploy/vm-deploy.sh` and `scripts/fetch_models.py`
-(mandatory); one manual step remains (**Q9**) · 21.3 ◐ `amfa` CLI, no Makefile · 21.4 N/A · 21.5 ☐ to arrange.
+(mandatory); the voice file is a public download (**Q9** answered) · 21.3 ◐ `amfa` CLI, no Makefile · 21.4 N/A · 21.5 ☐ to arrange.
 
 ### 22. Data, models and research assets
 22.1 → Appendix H: synthetic risk dataset, synthetic UEBA data, LCC-FASD for the custom face PAD, team voice clips (five
-speakers, outside git) · 22.2 ☑ · 22.3 ◐ pinned downloads with SHA-256 (**Q9**) · 22.4 ☑ `models/risk/<version>/card.json`,
-active `risk-20261120-081838` · 22.5 ◐ seeds in the model card · 22.6 ☑ · 22.7 **Q10**.
+speakers, outside git) · 22.2 ☑ · 22.3 ◐ pinned downloads with SHA-256; the risk model folder must be copied off the VM (open item 2) · 22.4 ☑ `models/risk/<version>/card.json`,
+active `risk-20261120-081838` · 22.5 ◐ seeds in the model card · 22.6 ☑ · 22.7 ◐ informal team consent, nothing written.
 
 ### 23. Hardware
 Mostly N/A: no lab equipment. The college VM is not ours to return; phones and laptops used for testing are our own.
 
 ### 24. Security, privacy, compliance
 24.1 ☐ (**Q12**) · 24.2 ☑ biometric templates in factor stores, 90-day transaction retention · 24.3 ☑ DPDP Act
-(`docs/cold-start-implementation.md` §9) · 24.4 ◐ · 24.5 **Q11**.
+(`docs/cold-start-implementation.md` §9) · 24.4 ◐ · 24.5 ☑ Abhijeet Rai.
 
 ### 25. Operations
 25.1 → Appendix F · 25.2 ☐ no backups · 25.3 ☑ hourly retention purge, nightly band grading and peer statistics, Jenkins
-polling every 2 minutes · 25.4 → Appendix I (**Q8**) · 25.5 **Q11** · 25.6 decommission steps: stop both stacks, export what
+polling every 2 minutes · 25.4 → Appendix I (VM end date not known; keystore, token: **Q19** answered) · 25.5 ☑ whole team, until 30 Jun 2027 · 25.6 decommission steps: stop both stacks, export what
 must be kept, delete biometric data, revoke tokens, archive the repo.
 
 ### 26. Stakeholders
@@ -248,17 +254,17 @@ is invented.
 
 | # | Question | Checklist rows | Needed? |
 |---|---|---|---|
-| Q1 | Project ID, programme, academic year | Document Control fields, 1.1, 1.3 | Yes (template fields). "No ID assigned" is a fine answer |
-| Q2 | Official start, end, final submission dates | 1.6 | Yes |
-| Q3 | Dheeraj's role (git: merged the UPI-scam model into the risk model) | 1.4, Appendix B | Yes |
-| Q4 | Is Dr. V Sridhar the approver (coordinator)? Is there an incoming batch? | Document Control, Approval table, Sign-Off, Appendix B, 27.x | Approver yes; incoming batch can stay blank |
-| Q5 | Final report location; paper, viva feedback (demo video and setup walkthrough are now decided, see `handoff.md`) | 14.1, 14.6, 14.8 | 14.1 yes; 14.6 and 14.8 can be "none" |
-| Q6 | Guide meeting dates or notes | 11.2.2 "Daily / weekly updates", 11.2.5 "Meeting minutes with guide / sponsor" | Asked; "minutes not kept" is acceptable if true. (20.6 is about handover sessions with the incoming team, not guide meetings) |
-| Q7 | GitHub Issues, open PRs, repo description and topics | 13.6 "All issues logged in the tracker with links", 18.1 "Issues cleaned and labeled", 18.4 "Stale pull requests closed", 18.7 "Repository description, topics and badges set" | Asked; quick to check on GitHub |
-| Q8 | VM end date; who holds access (name or role only) | 9.8, 25.4, 15.1.2, 15.1.4 | Yes. Only the date and the holder; no address, host or user name |
-| Q9 | Where the voice anti-spoof model file is kept | 22.3, 22.4, 21.2 | Yes: setup from the docs alone (27.1) fails without it |
-| Q10 | Any written consent for the team's face and voice recordings | 22.7 "Ethics / consent approvals on file (if human or personal data was used)" | Asked, because the team's own faces and voices were recorded; an honest "informal only" is fine |
-| Q11 | Post-handover contact and until when; security incident contact | 20.8, 24.5, 25.5 | Yes |
+| Q1 | Project ID, programme, academic year | Document Control fields, 1.1, 1.3 | Yes (template fields). "No ID assigned" is a fine answer **Answered 22 Dec:** CSE/DAS 801; M.Tech and iM.Tech; 2025–2027 |
+| Q2 | Official start, end, final submission dates | 1.6 | Yes **Answered 23 Dec:** start 12 Aug 2026, end and final submission 23 Dec 2026, no planned milestones |
+| Q3 | Dheeraj's role (git: merged the UPI-scam model into the risk model) | 1.4, Appendix B | Yes **Answered 22 Dec:** a separate risk model (UPI scams) and its integration |
+| Q4 | Is Dr. V Sridhar the approver (coordinator)? Is there an incoming batch? | Document Control, Approval table, Sign-Off, Appendix B, 27.x | Approver yes; incoming batch can stay blank. **Answered 22 Dec:** Dr. V Sridhar, co-ordinator |
+| Q5 | Final report location; paper, viva feedback (demo video and setup walkthrough are now decided, see `handoff.md`) | 14.1, 14.6, 14.8 | 14.1 yes; 14.6 and 14.8 can be "none" **Answered 23 Dec:** report in the repo; final submission = last commit on main at handover; no paper; no viva feedback yet |
+| Q6 | Guide meeting dates or notes | 11.2.2 "Daily / weekly updates", 11.2.5 "Meeting minutes with guide / sponsor" | Asked; "minutes not kept" is acceptable if true. (20.6 is about handover sessions with the incoming team, not guide meetings) **Answered 23 Dec:** weekly; no minutes kept |
+| Q7 | GitHub Issues, open PRs, repo description and topics | 13.6 "All issues logged in the tracker with links", 18.1 "Issues cleaned and labeled", 18.4 "Stale pull requests closed", 18.7 "Repository description, topics and badges set" | Asked; quick to check on GitHub **Answered 22 Dec:** no issues, no open PRs, no description or topics |
+| Q8 | VM end date; who holds access (name or role only) | 9.8, 25.4, 15.1.2, 15.1.4 | Yes. Only the date and the holder; no address, host or user name **Answered 22 Dec:** end date not known; Poojan Pandya holds the one shared login |
+| Q9 | Where the voice anti-spoof model file is kept | 22.3, 22.4, 21.2 | Yes: setup from the docs alone (27.1) fails without it. **Answered 22 Dec:** a public Hugging Face download (SpeechAntiSpoofingBenchmarks/W2V2-AASIST, revision 28cd1839) |
+| Q10 | Any written consent for the team's face and voice recordings | 22.7 "Ethics / consent approvals on file (if human or personal data was used)" | Asked, because the team's own faces and voices were recorded; an honest "informal only" is fine **Answered 22 Dec:** informal agreement within the team, nothing written |
+| Q11 | Post-handover contact and until when; security incident contact | 20.8, 24.5, 25.5 | Yes **Answered:** whole team until 30 Jun 2027; security contact Abhijeet Rai; open item 11 Abhijeet Rai |
 | Q12 | Run checks: coverage, dependency scan, Android test count, OpenAPI export, screenshots | 10.5 "Test coverage report", 24.1 "Dependency vulnerability scan run and results recorded", 10.1 "Unit tests available", 4.2.4 "API specification (OpenAPI / Postman collection)", 2.7 and 14.4 "Screenshots" | Answered: run on 22 Dec 2026, see `handoff.md` |
 
 Every other point in this plan was also checked against PHC-001: each section above only fills rows the checklist has, and each
@@ -277,7 +283,7 @@ that rows 6.7, 19.1 and 19.2 will report.
 | Step | State |
 |---|---|
 | Read the checklist and the repo, write this plan | done |
-| Team, roles, guides | done (Dheeraj's role still open) |
+| Team, roles, guides | done; contacts of the guides, co-ordinator and IT contact added 22 Dec (Dheeraj's role added 22 Dec) |
 | Quick checks (Q12): coverage, tests, dependency scan, API spec, history scan | done, see `handoff.md` |
 | Screenshots | done, 15 in `latex/figures/screenshots/` |
 | Skeleton: layout, preamble, header/footer, status marks, front matter | done |
@@ -285,9 +291,9 @@ that rows 6.7, 19.1 and 19.2 will report.
 | Sections 1–27 | done, with placeholders |
 | Appendices A–L (L = screenshots, K = setup and code walkthrough for 20.7) | done |
 | Style pass and a grep for addresses, hostnames and secrets | done |
-| Answers to the placeholders (Q1–Q11, Q13–Q19, V1) | waiting, see `handoff.md` |
-| First compile on Overleaf | not started |
-| Demo video (14.3) | teammate recording it |
-| Build both copies, test the Word export, make the Overleaf zip | not started |
+| Answers to the placeholders (Q1–Q11, Q13–Q19, V1) | done 23 Dec; no placeholders left (Q18 dropped), see `handoff.md` |
+| First compile on Overleaf | done 22 Dec (guides' copy); tables, headers and page breaks fixed |
+| Demo video (14.3) | done 23 Dec, Google Drive folder |
+| Build both copies, test the Word export, make the Overleaf zip | guides' copy zip rebuilt 23 Dec with every answer; repo copy builds; Word export not tested |
 
-**Picking up:** start with `handoff.md`: it has the build steps and the placeholder table. Update the Progress table when a step changes.
+**Picking up:** every placeholder is answered (23 Dec). Start with `handoff.md`: it has the build steps and the placeholder table. Update the Progress table when a step changes.
