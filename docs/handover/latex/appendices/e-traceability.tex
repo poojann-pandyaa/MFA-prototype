@@ -4,9 +4,9 @@ Each feature, where it is built, which tests cover it, and what counts as done. 
 shown otherwise. The acceptance lines were written at the end of the project from the tests and the regression expectations,
 not agreed in advance (3.1.4).
 
-\begin{gridtable}{|p{0.8cm}|p{3.4cm}|p{3.5cm}|p{3.6cm}|p{4.1cm}|}
+\begin{gridtable}{|P{0.7cm}|P{3.1cm}|P{3.2cm}|P{3.3cm}|P{3.75cm}|}
 \hline
-\head\textbf{ID} & \textbf{Requirement} & \textbf{Built in} & \textbf{Tests} & \textbf{Acceptance}\\ \hline
+\head\textbf{ID} & \textbf{Requirement} & \textbf{Built in} & \textbf{Tests} & \textbf{Acceptance}\\ \hline\endhead
 R1 & Choose the checks for each request from its risk & \file{amfa/engine/decide.py}, \file{amfa/engine/risk/} & \file{engine/test_risk_features.py}, \file{test_risk_scenarios.py}, \file{test_persona_regression.py} & Named simulated customers get the expected level (\file{docs/regression-report.md})\\ \hline
 R2 & Keep routine and small payments light & \file{amfa/engine/risk/}, \file{amfa/engine/policy.py} & \file{engine/test_risk_cap.py}, \file{test_low_touch.py}, \file{test_habit.py} & A routine payment to a known payee from a known phone gets no face or voice check\\ \hline
 R3 & Signed approval, bound to amount and payee, used once & \file{amfa/core/proofs.py} & \file{core/test_customer_app.py} & The bank refuses a replayed proof or one for another amount or payee\\ \hline

@@ -16,9 +16,9 @@
   \label{fig:overview}
 \end{figure}
 
-\begin{gridtable}{|p{3.4cm}|p{4.2cm}|p{7.8cm}|}
+\begin{gridtable}{|P{3.3cm}|P{4.1cm}|P{7.6cm}|}
 \hline
-\head\textbf{Component} & \textbf{Where} & \textbf{What it does}\\ \hline
+\head\textbf{Component} & \textbf{Where} & \textbf{What it does}\\ \hline\endhead
 Core & \file{amfa/core} & Tenants, customers, sessions, challenges, proofs, audit log, admin console, hosted check pages, tenant and customer APIs\\ \hline
 Decision engine & \file{amfa/engine} & Risk model (LightGBM), bank policy and floors, the rule table (logged for comparison), optional language model that can only add checks\\ \hline
 Face service & \file{amfa/factors/face} & Face detection, matching, liveness (anti-spoofing) and head-turn gesture\\ \hline

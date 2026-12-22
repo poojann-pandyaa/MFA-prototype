@@ -18,9 +18,9 @@
 
 \textbf{Why this stack.}
 
-\begin{gridtable}{|p{3.6cm}|p{11.8cm}|}
+\begin{gridtable}{|P{3.6cm}|P{11.8cm}|}
 \hline
-\head\textbf{Choice} & \textbf{Reason}\\ \hline
+\head\textbf{Choice} & \textbf{Reason}\\ \hline\endhead
 Python and FastAPI & The models (face, voice, behaviour, risk) are all Python; one language for models and API. FastAPI gives typed request checking and an OpenAPI file for free.\\ \hline
 LightGBM for the risk model & Works well on tabular data, trains on a CPU, and can explain each decision (the top reasons shown to operators).\\ \hline
 Separate services per factor & A face or voice model can be upgraded or scaled without touching the core; biometric templates stay in their own database.\\ \hline
@@ -33,9 +33,9 @@ Jenkins on the VM & The VM is not reachable from the internet, so GitHub cannot 
 
 \textbf{Alternatives we rejected.}
 
-\begin{gridtable}{|p{4.2cm}|p{11.2cm}|}
+\begin{gridtable}{|P{4.2cm}|P{11.2cm}|}
 \hline
-\head\textbf{Alternative} & \textbf{Why not}\\ \hline
+\head\textbf{Alternative} & \textbf{Why not}\\ \hline\endhead
 Run face, voice and typing models on the phone & Faster to feel, but an attacker with a modified app could fake ``matched'', and the model could be copied out of the APK. The phone only coaches (face in frame, head pose); the server decides. \file{docs/architecture.md} section 4.\\ \hline
 Let the language model decide & It is slow on our hardware and cannot be audited like a fixed model. It may only add checks, never remove them.\\ \hline
 Keep the rule table as the decision & A fixed table cannot tell a routine large payment (weekly rent, a regular supplier) from an unusual one; the model compares each payment with the customer's own last 90 days. The rule table is still computed and logged as a baseline.\\ \hline
