@@ -1,0 +1,9 @@
+\section{Miscellaneous}
+
+\begin{checklist}
+21.1 & Docker setup (Dockerfile, docker-compose.yml) (Mandatory unless the project cannot be containerised; give the reason) & ☑ & \file{deploy/Dockerfile} (one file, a target per service); \file{deploy/docker-compose.yml} plus overlays for the demo, self-signed, VM and testing setups; \file{deploy/ci/Dockerfile.test} & \\ \hline
+21.2 & Setup automation script (Mandatory: sets up the project from a fresh clone with minimal manual steps) & ◐ & \file{deploy/vm-deploy.sh} (secrets, HTTPS, databases, all services, admin and demo bank) and \file{scripts/fetch_models.py} (models, checked by hash). Manual steps left: the voice anti-spoofing file and the trained risk model (22.3) & \\ \hline
+21.3 & Makefile / CLI shortcuts & ◐ & No Makefile. The \texttt{amfa} command line (\file{amfa/cli.py}) covers serving, setup, keys, purging and the band switch & \\ \hline
+21.4 & Dev container or VM image (if used) & N/A & Not used; the CI test image (\file{deploy/ci/Dockerfile.test}) is the nearest thing & \\ \hline
+21.5 & Full project archive backup stored with the department & ☐ & Not done (open item 11) & \\ \hline
+\end{checklist}

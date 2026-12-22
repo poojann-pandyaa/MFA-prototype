@@ -1,0 +1,25 @@
+\section{Deployment Documentation}
+
+\begin{checklist}
+9.1 & Deployment steps documented & ☑ & \file{deploy/vm-deploy.sh} (one command, prints the addresses at the end); \file{README.md} ``Run on a server''; \file{docs/hosting.md}; Appendix F & \\ \hline
+9.2 & Hosting platform details & ☑ & A temporary virtual machine lent by the college, running Docker Compose. Its address and login are not written here (see 15.1.2) & \\ \hline
+9.3 & Environment configs for production & ☑ & Two stacks on the VM: production (no demo customers) and testing (seeded demo customers), chosen with \texttt{AMFA\_STACK} in \file{deploy/stack.sh}. Production settings: \file{deploy/docker-compose.yml}, \file{deploy/.env.example}; \texttt{AMFA\_ENV=production} refuses unsafe settings & \\ \hline
+9.4 & CI/CD pipeline & ☑ & \file{Jenkinsfile} and \file{deploy/jenkins/}; GitHub Actions in \file{.github/workflows/}. Notes below & \\ \hline
+9.5 & Domain, DNS and SSL certificate details with expiry dates & ◐ & No domain was bought. Host names come from sslip.io (free wildcard DNS, no expiry). Caddy issues its own certificates from an internal authority and renews them by itself; phones and browsers must install Caddy's root certificate. Nothing to renew by hand & \\ \hline
+9.6 & Monitoring, logging and alerting setup & ◐ & Health endpoints (\texttt{/healthz}, \texttt{/readyz}; each service \texttt{/health}), Docker health checks, container logs, the admin console's service health panel, and Jenkins' commit status on GitHub. No alerting and no metrics dashboard & \\ \hline
+9.7 & Rollback procedure & ☑ & \file{deploy/ci-deploy.sh} rolls back to the last good commit by itself if the new stack does not become ready. Manual rollback: Appendix F & \\ \hline
+9.8 & Hosting cost, free-tier limits and plan expiry dates & ◐ & Cost: nothing (college VM, free tools). The VM is temporary; it ends on \fillin{Q8}{date the college VM ends}. Appendix I & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Pipeline.} Jenkins runs in a container on the VM and checks GitHub every 2 minutes (webhooks cannot reach the VM).
+For every branch it runs static checks (shell syntax, Compose file checks), builds the test image and runs the tests. For
+\texttt{main} only, and only if everything before passed, it deploys the testing stack and waits for it to be ready, then
+deploys production with the same images, then asks GitHub Actions to publish the next Android release. Both deploys take a
+lock so they never overlap. Images are tagged with the commit, so production runs exactly what testing passed.
+
+GitHub Actions runs independently on every push: \texttt{ci} (Python tests), \texttt{android} (APK build and unit tests),
+\texttt{sdk} (packages the bank SDK) and \texttt{release} (signs and publishes the APKs).
+
+\textbf{Important.} Jenkins deploys by resetting the VM's copy to \texttt{main}. Anything changed by hand on the VM and not
+merged to \texttt{main} is undone at the next deploy.

@@ -1,0 +1,66 @@
+\section{Requirements Documentation}
+
+\subsection{Functional Requirements}
+
+\begin{checklist}
+3.1.1 & Clearly listed features & ☑ & \file{README.md}, ``Customer app'' table; \file{docs/flow.md}; Appendix E lists each feature with an ID & \\ \hline
+3.1.2 & User roles and permissions & ☑ & Notes below; roles and scopes in \file{amfa/core/auth.py} & \\ \hline
+3.1.3 & Use cases / user stories & ☑ & \file{docs/AMFA-user-flow-and-use-cases.docx}; \file{docs/flow.md} sections 2--9 & \\ \hline
+3.1.4 & Acceptance criteria for each feature & ◐ & One acceptance line per feature in Appendix E. Written after the build, from the tests and the regression ``Expectations'' (\file{docs/regression-report.md}); not agreed in advance & \\ \hline
+3.1.5 & Requirements traceability matrix (requirement to design to test) & ☑ & Appendix E & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Roles.}
+\begin{itemize}
+  \item \textbf{Customer} of a bank: signs up, sets up checks (face, voice, typing, authenticator), pays, reviews activity,
+        reports fraud, can freeze the account. Sees only their own data.
+  \item \textbf{Bank} (a tenant of AMFA): calls the tenant API with an API key. Each key has scopes (for example
+        \texttt{transactions:write}, \texttt{proofs:verify}, \texttt{policy:read}).
+  \item \textbf{Platform admin}: creates banks, operators and keys from the admin console or the command line.
+  \item \textbf{Bank operators}: tenant admin, compliance, analyst, auditor. They review held payments and change policy.
+        Changes that relax protection need two different operators.
+  \item \textbf{Family helper}: a family member's phone that a customer registers to help with payments (optional, per bank).
+\end{itemize}
+
+\subsection{Non-Functional Requirements}
+
+\begin{checklist}
+3.2.1 & Performance requirements & ◐ & No formal targets were set. Limits built in: a payment waits at most 0.2 s for its band state and 8 s for the optional language model. Measured: the risk decision averaged about 170 ms in a local run (Appendix L, screenshot 12) & \\ \hline
+3.2.2 & Scalability considerations & ☑ & \file{docs/architecture.md} sections 1--2: each service is its own container with its own database and can run as more replicas & \\ \hline
+3.2.3 & Security requirements & ☑ & \file{docs/architecture.md} section 3 (end-to-end encryption); \file{docs/proposal-ai-threat-management.md} sections 6--7; Section 5.6 of this document & \\ \hline
+3.2.4 & Usability expectations & ◐ & Sign-up asks only for the face (about a minute); other checks are added later; plain notices instead of scores (\file{docs/decision.md} 2.16). Not tested with users outside the team & \\ \hline
+3.2.5 & Reliability, availability and accessibility expectations & ◐ & The system fails closed: a missing model, a slow service or a stale band falls back to the stricter plan (\file{docs/architecture.md} section 8). No uptime target. Accessibility was not checked & \\ \hline
+3.2.6 & Compliance and data privacy requirements & ☑ & DPDP Act 2023: \file{docs/cold-start-implementation.md} section 9. 90-day limit on transaction data: \file{docs/customer-limit.md} section 3. RBI context: \file{docs/rbi-banded-data-collection.md} & \\ \hline
+\end{checklist}
+
+\subsection{Software Requirements}
+
+\begin{checklist}
+3.3.1 & Programming languages & ☑ & Python 3.11 or later (CI uses 3.13); Kotlin (Android); JavaScript (web pages, no build step); Bash (deployment scripts) & \\ \hline
+3.3.2 & Frameworks / libraries & ☑ & Notes below; exact versions in \file{requirements/*.txt} and \file{mfa-android/app/build.gradle.kts} & \\ \hline
+3.3.3 & Tools used & ☑ & Docker and Docker Compose, Caddy, Jenkins, GitHub Actions, Gradle, Android Studio, pytest, cloudflared (quick tunnels for phone testing) & \\ \hline
+3.3.4 & Third-party APIs and services (with versions and plan tiers) & ☑ & Notes below. All free; no paid plan is used & \\ \hline
+3.3.5 & Hardware, cloud and lab resource requirements & ☑ & Server: Linux, 2+ vCPU, 8 GB RAM, port 443. A phone with Android 8.0 or later. Training the risk model on a laptop takes over an hour & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Main libraries.} Server: FastAPI, Uvicorn, Pydantic, SQLAlchemy, psycopg, Redis client, cryptography, argon2-cffi,
+PyJWT, httpx, NumPy. Risk model: LightGBM, scikit-learn. Face: OpenCV, ONNX Runtime. Voice: PyTorch (CPU build),
+torchaudio, SpeechBrain, Vosk, ONNX Runtime. Behaviour: scikit-learn, pandas. Optional language model: llama-cpp-python.
+Android: Kotlin, Jetpack Compose (Material 3), CameraX 1.6.2, ML Kit face detection; Android Gradle Plugin 9.5.1, Gradle 9.7.1.
+
+\textbf{Third-party services.}
+\begin{itemize}
+  \item Model downloads, each pinned by SHA-256 in \file{amfa/common/artifacts.py}: OpenCV model zoo (face detection and
+        recognition), Hugging Face (SpeechBrain ECAPA voiceprint, W2V2-AASIST anti-spoofing, Qwen2.5-3B language model),
+        ASVspoof 2021 (older RawNet2 anti-spoofing), Alpha Cephei (Vosk speech recognition). Details in Appendix H.
+  \item sslip.io: free wildcard DNS used for the VM's host names, since no domain was bought.
+  \item Cloudflare quick tunnels: free, no account, only for testing on a phone from a laptop.
+  \item The \texttt{anthropic} Python package (1.8.0) is listed as an optional hosted backend for the language model. It is
+        not used: deployments run the language model locally or switch it off (\texttt{AMFA\_AGENT\_BACKEND}).
+  \item GitHub: code, pull requests, Actions (CI and APK releases) and Releases.
+\end{itemize}
+
+The server VM has an older CPU (no AVX2), so the language model library is built without the newer CPU instructions
+(\file{deploy/Dockerfile}). See 20.2.

@@ -1,0 +1,18 @@
+\section{Database Documentation}
+
+\begin{checklist}
+8.1 & Database schema (SQL / migration files) & ◐ & The schema is SQLAlchemy code, not SQL files: \file{amfa/core/db.py} (core, schema version 6), \file{amfa/bands/models.py} (band service), \file{amfa/factors/base.py} (biometric templates). No migration files & \\ \hline
+8.2 & ER diagram & ☑ & Appendix G, Figure~\ref{fig:er} (main tables) & \\ \hline
+8.3 & Sample / seed data & ☑ & \file{scripts/seed_demo.py} (14 demo customers with 90 days of history; \texttt{--showcase}, \texttt{--presentation}); \file{scripts/vm_seed_demo.sh} for the testing stack & \\ \hline
+8.4 & Setup instructions & ☑ & Docker: the one-shot \texttt{migrate} container creates the tables. Development: the core creates them when it starts, then \texttt{python -m amfa.cli init} adds the platform admin. Appendix K & \\ \hline
+8.5 & Migration and rollback procedure & ◐ & Tables are created by \texttt{python -m amfa.cli migrate} (\texttt{create\_all}), which only adds missing tables; changes so far only added tables. There is no versioned migration tool and no rollback other than restoring a backup. Open item 9 & \\ \hline
+8.6 & Backup and restore procedure & ◐ & No backup job runs. The procedure is written in Appendix F (\texttt{pg\_dump} and restore for the three databases). Open item 9 & \\ \hline
+8.7 & Data dictionary (tables, fields, meaning) & ☑ & Appendix G & \\ \hline
+8.8 & Sample data anonymised (no real personal data) & ☑ & All demo customers, payees and payments are simulated (\file{amfa/demo/personas.py}). Team members' own face and voice recordings were never committed & \\ \hline
+\end{checklist}
+
+\notes
+In production there are three PostgreSQL 17 databases, each with its own user: the core's, the factor services' (sealed
+biometric templates) and the band service's (anonymous rows). Each has its own Redis for replay protection. The core uses two
+database roles: an owner that creates tables, and an app role that cannot update or delete the audit log, decisions, security
+events or attempts.

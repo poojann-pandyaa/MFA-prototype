@@ -1,0 +1,9 @@
+\section{Versioning and Releases}
+
+\begin{checklist}
+16.1 & Version tags (v1.0, v1.1) & ◐ & Android: tags \texttt{android-v1.0.0} to \texttt{android-v1.0.8}, made by the release workflow. The server has no tag; we suggest tagging the final \texttt{main} as \texttt{v1.0.0} (open item 11) & \\ \hline
+16.2 & CHANGELOG.md maintained & ☐ & No changelog. The history is in the pull requests and commit messages & \\ \hline
+16.3 & Release notes for the final release & ◐ & Each Android release on GitHub gets automatic notes. No release notes for the server & \\ \hline
+16.4 & Versioning scheme stated (e.g., semantic versioning) & ◐ & Semantic versioning in practice: the release workflow raises the patch number for each release from \texttt{main} (\file{.github/workflows/release.yml}). Server: version 1.0.0 in \file{pyproject.toml} & \\ \hline
+16.5 & Final release archived (release asset or zip) & ◐ & The APKs are assets of each GitHub Release. No source archive of the final version yet (open item 11) & \\ \hline
+\end{checklist}

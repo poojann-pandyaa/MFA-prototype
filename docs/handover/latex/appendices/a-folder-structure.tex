@@ -1,0 +1,45 @@
+\plainsection{Appendix A: Folder Structure}
+
+The template suggests a layout; this is the project's actual one (\texttt{main}, 20 December 2026).
+
+\begin{small}
+\begin{verbatim}
+MFA-prototype/
+|-- amfa/                    the platform (Python package)
+|   |-- core/                API, sessions, proofs, audit, admin console, hosted pages
+|   |-- engine/              decision engine
+|   |   `-- risk/            risk model: features, scenarios, training, scoring
+|   |-- factors/             biometric and behaviour services
+|   |   |-- face/            detection, match, liveness, head turn
+|   |   |-- voice/           speech, prompt, anti-spoofing, replay, voiceprint
+|   |   `-- ueba/            typing, touch, line tracing
+|   |-- bands/               band switch service
+|   |-- common/              shared: contract, crypto, E2E box, signing, model pins
+|   |-- demo/                simulated customers, regression and evaluation tools
+|   |-- cli.py               the `amfa` command
+|   `-- config.py            all settings, from environment variables
+|-- examples/demo_bank/      demo bank web app (server + static pages)
+|-- mfa-android/             native Android app (Kotlin, Compose)
+|-- sdk/python/              the bank's client library
+|-- models/face/             face model files used by tests (others are downloaded)
+|-- deploy/                  Dockerfile, Compose files, Caddy, deploy scripts
+|   |-- ci/                  CI test image
+|   |-- jenkins/             Jenkins controller (Docker, JCasC)
+|   `-- postgres/            database init script
+|-- scripts/                 model download, demo seeding, evaluation, voice training
+|-- tests/                   Python tests (core, engine, factors)
+|-- docs/                    design notes, measurements, presentation
+|   `-- handover/            this checklist (LaTeX), its plan, handoff notes, evidence
+|-- .github/                 workflows, PR template, CODEOWNERS, branch rules
+|-- requirements/            pinned Python dependencies per service
+|-- Jenkinsfile
+|-- pyproject.toml
+|-- README.md
+|-- CONTRIBUTING.md
+|-- HANDOFF.md               notes on the VM deployment and CI/CD
+`-- INTEGRATION.md           how the module branches were merged into one layout
+\end{verbatim}
+\end{small}
+
+Compared with the template's suggestion, the project has no \file{LICENSE}, \file{CHANGELOG.md} or \file{SECURITY.md}
+(16.2, 19.1, open item 5), and keeps its environment example in \file{deploy/.env.example} rather than the root.

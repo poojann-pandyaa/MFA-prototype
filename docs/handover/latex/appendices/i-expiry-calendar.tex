@@ -1,0 +1,13 @@
+\plainsection{Appendix I: Expiry Calendar}
+
+\begin{gridtable}{|p{4.2cm}|p{3.6cm}|p{7.6cm}|}
+\hline
+\head\textbf{What} & \textbf{Expires} & \textbf{What happens, and what to do}\\ \hline
+College VM & \fillin{Q8}{end date} & Both stacks, Jenkins, the trained risk model and all data on it go. Before then: open item 2, and redeploy elsewhere with Appendix K\\ \hline
+Jenkins' GitHub token (fine-grained) & \fillin{Q19}{token expiry date} & Commit statuses and Android releases from Jenkins stop (build shows unstable). Make a new token, put it in \file{deploy/jenkins/.env}, run \file{deploy/jenkins/bootstrap.sh}\\ \hline
+Caddy's certificates & Renewed automatically & Caddy renews the server certificates from its own authority. Its root certificate (installed on phones) is long-lived; if Caddy's data volume is lost, a new root is made and every phone must install it again\\ \hline
+Domain name & None & No domain was bought\\ \hline
+sslip.io host names & No expiry & A free outside service; if it stopped, buy a domain or use the VM's address directly\\ \hline
+APK signing key & \fillin{Q19}{keystore validity, if known} & An app signed with a different key cannot update the installed one; keep the keystore (15.1.3)\\ \hline
+Free tiers and credits & None & Nothing paid or credit-based is used\\ \hline
+\end{gridtable}

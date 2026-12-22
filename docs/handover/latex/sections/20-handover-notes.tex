@@ -1,0 +1,60 @@
+\section{Handover Notes (Critical)}
+
+\begin{checklist}
+20.1 & Key decisions explained & ☑ & Notes below; full log in \file{docs/decision.md} & \\ \hline
+20.2 & Challenges faced & ☑ & Notes below & \\ \hline
+20.3 & Lessons learned & ☑ & Notes below & \\ \hline
+20.4 & Tips for next batch & ☑ & Notes below & \\ \hline
+20.5 & Things to avoid & ☑ & Notes below & \\ \hline
+20.6 & Handover meetings / knowledge-transfer sessions held (dates) & ☐ & To be held with the incoming batch; record the dates here & \\ \hline
+20.7 & Recorded walkthrough of setup and code (Mandatory) & ◐ & Written walkthrough of setup and code: Appendix K. Not recorded. \fillin{Q16}{confirm with the guide that the written walkthrough is enough, or record one} & \\ \hline
+20.8 & Post-handover contact for questions (time-bound) & ◐ & \fillin{Q11}{who answers the next batch's questions, and until when} & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Key decisions.}
+\begin{itemize}
+  \item Every check is decided per request by risk, not fixed per customer, so everyday payments stay light.
+  \item The server decides; the phone only captures and coaches.
+  \item The approval is a signed, single-use proof bound to the amount and payee.
+  \item The language model may only add checks. When anything is missing or slow, the stricter plan wins.
+  \item The model trained on simulated data lowers checks only in amount bands where real outcomes show it is as good as the rules.
+  \item Transaction data is kept for 90 days at most, and biometric templates only in their factor's own database.
+\end{itemize}
+
+\textbf{Challenges.}
+\begin{itemize}
+  \item No real bank data. Everything was trained and tested on simulated customers, which is why the band switch exists.
+  \item Telling a real voice from a recording played through a loudspeaker; it needed its own replay detector.
+  \item The VM's older CPU crashed the language model library until it was built without newer instructions.
+  \item The append-only database role blocked the 90-day purge; solved with a separate retention container rather than
+        weakening the protection.
+  \item The VM cannot be reached from the internet, so GitHub cannot trigger deploys and phones need tunnels or the VM's
+        root certificate.
+  \item Fairness: older customers are still asked for more checks than others.
+\end{itemize}
+
+\textbf{Lessons learned.}
+\begin{itemize}
+  \item Agree on the contract between services early; separate services were easy to build in parallel once it was fixed.
+  \item Measure before claiming: the voice and five-bank numbers changed several design choices.
+  \item Keep large models out of git but pin them by hash, and keep every file somewhere the next person can reach.
+  \item Write down why, not only what. \file{docs/decision.md} saved a lot of re-arguing.
+\end{itemize}
+
+\textbf{Tips for the next batch.}
+\begin{itemize}
+  \item Start with the demo (Appendix K, then \file{docs/demo-script.md}) before reading code.
+  \item Train the risk model once and keep the folder; it takes over an hour.
+  \item Use the testing stack for experiments; production has no demo customers.
+  \item Run \texttt{pytest} before every push; CI runs the same tests.
+\end{itemize}
+
+\textbf{Things to avoid.}
+\begin{itemize}
+  \item Editing files on the VM by hand: Jenkins resets it to \texttt{main} at the next deploy.
+  \item Seeding demo customers into the production stack (\file{scripts/vm_seed_demo.sh} refuses unless told otherwise).
+  \item Giving the app's database role delete rights on the audit tables.
+  \item Committing env files, keystores, recordings of real people or downloaded models.
+  \item Over SSH, \texttt{pkill -f} with the script's own name: it kills the SSH session too.
+\end{itemize}

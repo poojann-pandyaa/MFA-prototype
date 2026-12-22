@@ -1,0 +1,58 @@
+\section{Known Issues and Limitations}
+
+\begin{checklist}
+13.1 & Bugs not fixed & ☑ & Notes below & \\ \hline
+13.2 & Performance limitations & ☑ & Notes below & \\ \hline
+13.3 & Edge cases not handled & ☑ & Notes below & \\ \hline
+13.4 & Known security vulnerabilities & ☑ & Notes below; dependency scan in 24.1 & \\ \hline
+13.5 & Workarounds documented & ☑ & Notes below & \\ \hline
+13.6 & All issues logged in the tracker with links & ◐ & \fillin{Q7}{whether GitHub Issues were used; if not, say the list here is the tracker} & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Bugs and wrong documents.}
+\begin{itemize}
+  \item On Windows the face anti-spoofing model refuses to load (line endings change a pinned file; see 7).
+  \item The core's OpenAPI description points to \file{docs/INTEGRATION.md}, which does not exist.
+  \item \file{README.md} says 138 Android unit tests and \file{mfa-android/README.md} says 131; there are 141.
+  \item \file{mfa-android/README.md} ``Known limits'' says the app has no on-device face detector and has not run on a real
+        phone. The first is out of date (the app uses ML Kit face detection); the second should be rechecked, since later pull
+        requests (for example \#27, ``phone-fixes'') fixed problems found on phones.
+  \item An API key made with the default scopes cannot read or change the bank's policy. \file{deploy/vm-deploy.sh} asks for
+        the right scopes; a manual setup must too (Appendix K).
+\end{itemize}
+
+\textbf{Performance.}
+\begin{itemize}
+  \item The local language model runs at about 3.6 tokens a second on the VM, too slow for its 8-second budget; it is
+        optional and can be switched off (\texttt{AMFA\_AGENT\_BACKEND=off}).
+  \item The core calls the face, voice and UEBA services directly, with no queue in front of them for bursts.
+  \item Training the risk model takes well over an hour on a laptop (a 12-point search, then four fairness rounds).
+\end{itemize}
+
+\textbf{Edge cases not handled.}
+\begin{itemize}
+  \item Voice: speech in the background (TV, other people) and moderate room echo still cause some wrongful refusals.
+  \item Face thresholds were tuned on laptop webcams; phone cameras may need calibration.
+  \item A payment that repeats less often than every 90 days looks like a first payment, because older data is deleted.
+  \item Touch typing on phones uses calibration borrowed from keyboards until a proper test is fitted.
+\end{itemize}
+
+\textbf{Known security gaps.}
+\begin{itemize}
+  \item The web SDK (\file{amfa/core/static/sdk/amfa.js}) sends biometric data over plain HTTPS without the inner
+        encryption the Android app uses.
+  \item The Android app trusts AMFA's key on first use; a proxy that swaps the key on the very first connection is not caught.
+  \item No device attestation yet.
+  \item Pillow 12.3.0 and LightGBM 4.7.0 have published vulnerabilities (24.1).
+\end{itemize}
+
+\textbf{Workarounds in place.}
+\begin{itemize}
+  \item The VM's CPU has no AVX2: the language model library is built with those instructions switched off
+        (\file{deploy/Dockerfile}).
+  \item The app's database role may not delete from the append-only tables, so the 90-day purge runs in its own
+        \texttt{retention} container as the table owner, and demo seeding on the VM runs as the owner too.
+  \item Windows checkout: clone with \texttt{core.autocrlf false} (see 7).
+  \item The flaky slow test: re-run it.
+\end{itemize}

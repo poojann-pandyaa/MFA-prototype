@@ -1,0 +1,32 @@
+\section{Security, Privacy and Compliance}
+
+\begin{checklist}
+24.1 & Dependency vulnerability scan run and results recorded & ☑ & \texttt{pip-audit}, 22 Dec 2026, all pinned files in \file{requirements/}. Results below & \\ \hline
+24.2 & Personal data collected, stored and retention period documented & ☑ & Notes below; \file{docs/architecture.md} sections 6--7 & \\ \hline
+24.3 & Applicable data-protection obligations identified (institutional / local law) & ☑ & India's Digital Personal Data Protection Act 2023: \file{docs/cold-start-implementation.md} section 9. Bank regulator context: \file{docs/rbi-banded-data-collection.md} & \\ \hline
+24.4 & Authentication, authorisation and input validation reviewed & ◐ & Built in: signed bank requests with scoped keys, operator roles, two-person approvals, optional authenticator for the console, strict request models that refuse unknown fields. A formal review was done only for the band switch (\file{docs/rbi-banded-data-collection.md}, Phase 5) & \\ \hline
+24.5 & Security incident contact named & ◐ & \fillin{Q11}{who to contact about a security incident} & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Dependency scan.} 35 directly pinned Python packages checked.
+\begin{itemize}
+  \item Pillow 12.3.0 (\file{requirements/face.txt}): 43 known vulnerabilities; 42 are fixed in Pillow 13.0.0, one has no fix yet. Open item 6.
+  \item LightGBM 4.7.0 (\file{requirements/core.txt}): one known vulnerability, no fix yet. It needs a crafted model file; we
+        load only model files we trained ourselves and pinned by hash.
+  \item All other packages: no known vulnerabilities.
+  \item Not covered: packages pulled in indirectly, and the Android (Gradle) dependencies.
+\end{itemize}
+
+\textbf{Personal data and how long it is kept.}
+\begin{itemize}
+  \item \textbf{Biometric templates} (face, voiceprint, typing, touch and line-tracing profiles): sealed in the factor
+        database, one record per customer per factor. Kept until the customer or bank deletes them. The core holds only ids
+        and results, never the pictures or recordings.
+  \item \textbf{Transactions and everything derived from them} (decisions, sessions, attempts): deleted after 90 days, hourly
+        (\texttt{AMFA\_RETENTION\_DAYS}). The risk model reads no more than that.
+  \item \textbf{Kept longer}: customers, devices (as keyed hashes), enrolments and the audit log.
+  \item \textbf{Band switch rows}: anonymous (no customer, amount, payee, device, place or time); their link to the payment is
+        wiped at 90 days; kept for the bank's retention setting (365 days by default).
+  \item On the VM, production has no customers; the testing stack has only simulated demo customers.
+\end{itemize}

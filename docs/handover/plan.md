@@ -182,7 +182,7 @@ speech or echo, first-use trust of the E2E key, web SDK sends plain payloads, sl
 Android known limits (to recheck: phone testing has happened since). 13.6 **Q7**.
 
 ### 14. Demo and presentation
-14.1 **Q5** · 14.2 ☑ `docs/presentation/Adaptive-MFA-Presentation.pdf` · 14.3 **Q5** (mandatory) · 14.4 **Q12** · 14.5 ◐
+14.1 **Q5** · 14.2 ☑ `docs/presentation/Adaptive-MFA-Presentation.pdf` · 14.3 mandatory: the teammate records the demo video; link to it once uploaded · 14.4 ☑ Appendix L (`latex/figures/screenshots/`) · 14.5 ◐
 `docs/demo-script.md`, `docs/flow.md`, `mfa-android/README.md` · 14.6 **Q5** · 14.7 ☑ seeded demo customers; say where the
 shared demo password is documented, do not write it · 14.8 **Q5**.
 
@@ -211,7 +211,7 @@ account · 18.7 **Q7**.
 20.1 short, pointing to `docs/decision.md` · 20.2 challenges: llama.cpp crashing on the VM's older CPU, append-only tables vs
 the retention purge, a model trained only on simulated data, replay detection for voice, webhooks unable to reach the VM
 (Jenkins polls instead) · 20.3 lessons · 20.4 tips · 20.5 things to avoid (editing files on the VM: Jenkins resets it to
-`main`) · 20.6 **Q6** · 20.7 **Q5** (mandatory) · 20.8 **Q11**.
+`main`) · 20.6 **Q6** · 20.7 mandatory: `setup-walkthrough.md` (written by us) plus a recording made from its script · 20.8 **Q11**.
 
 ### 21. Miscellaneous
 21.1 ☑ `deploy/Dockerfile`, compose files (mandatory) · 21.2 ☑ `deploy/vm-deploy.sh` and `scripts/fetch_models.py`
@@ -252,7 +252,7 @@ is invented.
 | Q2 | Official start, end, final submission dates | 1.6 | Yes |
 | Q3 | Dheeraj's role (git: merged the UPI-scam model into the risk model) | 1.4, Appendix B | Yes |
 | Q4 | Is Dr. V Sridhar the approver (coordinator)? Is there an incoming batch? | Document Control, Approval table, Sign-Off, Appendix B, 27.x | Approver yes; incoming batch can stay blank |
-| Q5 | Final report location; demo video; recorded setup walkthrough; paper, viva feedback | 14.1, 14.3, 20.7, 14.6, 14.8 | 14.3 and 20.7 are **Mandatory** and cannot be N/A at sign-off |
+| Q5 | Final report location; paper, viva feedback (demo video and setup walkthrough are now decided, see `handoff.md`) | 14.1, 14.6, 14.8 | 14.1 yes; 14.6 and 14.8 can be "none" |
 | Q6 | Guide meeting dates or notes | 11.2.2 "Daily / weekly updates", 11.2.5 "Meeting minutes with guide / sponsor" | Asked; "minutes not kept" is acceptable if true. (20.6 is about handover sessions with the incoming team, not guide meetings) |
 | Q7 | GitHub Issues, open PRs, repo description and topics | 13.6 "All issues logged in the tracker with links", 18.1 "Issues cleaned and labeled", 18.4 "Stale pull requests closed", 18.7 "Repository description, topics and badges set" | Asked; quick to check on GitHub |
 | Q8 | VM end date; who holds access (name or role only) | 9.8, 25.4, 15.1.2, 15.1.4 | Yes. Only the date and the holder; no address, host or user name |
@@ -278,14 +278,16 @@ that rows 6.7, 19.1 and 19.2 will report.
 |---|---|
 | Read the checklist and the repo, write this plan | done |
 | Team, roles, guides | done (Dheeraj's role still open) |
-| Answers to Q1–Q11 | waiting |
-| Quick checks (Q12): coverage, tests, dependency scan, API spec | done, see `handoff.md` |
-| Screenshots | done, 15 in `evidence/screenshots/` |
-| Skeleton: layout, preamble, header/footer, status marks, front matter | not started |
-| Figures: system overview, payment sequence, deployment, ER diagram | not started |
-| Sections 1–10 and appendices E, G, H | not started |
-| Sections 11–27 and appendices B, C, F, I, J | not started |
-| Style pass and a final grep for addresses, hostnames and secrets | not started |
+| Quick checks (Q12): coverage, tests, dependency scan, API spec, history scan | done, see `handoff.md` |
+| Screenshots | done, 15 in `latex/figures/screenshots/` |
+| Skeleton: layout, preamble, header/footer, status marks, front matter | done |
+| Figures: system overview, payment sequence, deployment, ER diagram | done (TikZ) |
+| Sections 1–27 | done, with placeholders |
+| Appendices A–L (L = screenshots, K = setup and code walkthrough for 20.7) | done |
+| Style pass and a grep for addresses, hostnames and secrets | done |
+| Answers to the placeholders (Q1–Q11, Q13–Q19, V1) | waiting, see `handoff.md` |
+| First compile on Overleaf | not started |
+| Demo video (14.3) | teammate recording it |
 | Build both copies, test the Word export, make the Overleaf zip | not started |
 
-**Picking up:** read Ground rules first, then Questions. Update the Progress table when a step changes.
+**Picking up:** start with `handoff.md`: it has the build steps and the placeholder table. Update the Progress table when a step changes.

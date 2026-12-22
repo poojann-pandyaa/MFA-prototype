@@ -1,0 +1,34 @@
+\plainsection{Appendix C: Glossary and Abbreviations}
+
+\begin{gridtable}{|p{3.6cm}|p{11.8cm}|}
+\hline
+\head\textbf{Term} & \textbf{Meaning}\\ \hline
+HLD / LLD & High-Level Design / Low-Level Design\\ \hline
+ER diagram & Entity-Relationship diagram of the database\\ \hline
+CI/CD & Continuous Integration / Continuous Delivery\\ \hline
+ADR & Architecture Decision Record\\ \hline
+UAT & User Acceptance Testing\\ \hline
+AMFA & Adaptive Multi-Factor Authentication: this project's platform\\ \hline
+Tenant & A bank using AMFA. Each has its own policy, API keys and customers\\ \hline
+Factor & One way of confirming it is the customer: one-time code (OTP), face, voice, behaviour (UEBA), authenticator app, or the phone's own key (DEVICE)\\ \hline
+Threat level T0--T4 & The risk model's output for one request. T0 a code; T1 adds behaviour; T2 adds face; T3 adds voice; T4 goes to a person at the bank\\ \hline
+Plan & The checks chosen for one request, with the reason the customer is shown\\ \hline
+Proof & The signed, single-use approval AMFA gives the bank, bound to the amount and payee\\ \hline
+Floor & The bank's minimum number or kind of checks, applied on top of the model\\ \hline
+UEBA & User and Entity Behaviour Analytics: here, typing rhythm, touch and line-tracing patterns\\ \hline
+PAD & Presentation Attack Detection: telling a live face or voice from a photo, mask, recording or synthetic voice\\ \hline
+ECAPA & The speaker-embedding model used for the voiceprint\\ \hline
+W2V2-AASIST & The voice anti-spoofing model (wav2vec 2.0 with an AASIST classifier)\\ \hline
+Replay head & Our small classifier that spots a recording played through a loudspeaker\\ \hline
+Band switch & The mechanism that lets the risk model lower checks only in amount bands where real outcomes show it does as well as the rules\\ \hline
+Amount band & One of four payment-size ranges (by default ₹0--2,000, ₹2,000--10,000, ₹10,000--1 lakh, ₹1 lakh and above)\\ \hline
+Learning phase & A new customer's first weeks, when payments are confirmed with the phone's own key until the model knows them\\ \hline
+Family helper & A family member's phone a customer registers to help with payments\\ \hline
+E2E box & Data encrypted on the phone to AMFA's key, so only AMFA can open it\\ \hline
+Model card & \texttt{card.json} saved with each risk model: metrics, fairness results, training settings\\ \hline
+Fairness gate & The release check that no customer segment is stepped up more than 1.25 times as often as others\\ \hline
+DPDP Act & India's Digital Personal Data Protection Act, 2023\\ \hline
+Caddy & The web server in front of all services; handles HTTPS\\ \hline
+JCasC & Jenkins Configuration as Code: Jenkins set up from a YAML file\\ \hline
+sslip.io & A free DNS service that turns a name containing an IP address into that address\\ \hline
+\end{gridtable}

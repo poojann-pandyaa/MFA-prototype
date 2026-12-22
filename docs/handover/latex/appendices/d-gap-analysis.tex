@@ -1,0 +1,34 @@
+\plainsection{Appendix D: Gap Analysis Summary}
+
+Kept from the template (v1.0). The original 21-area checklist was reviewed for missing coverage from the viewpoint of an
+incoming student batch. The table lists what was added and why.
+
+\begin{gridtable}{|p{5.4cm}|p{2.8cm}|p{7.2cm}|}
+\hline
+\head\textbf{Area added} & \textbf{Where} & \textbf{Reason it matters}\\ \hline
+Document control, revision history, approvals & Front matter & Gives version traceability and formal ownership of the checklist.\\ \hline
+Status, evidence and verifier columns & All checklists & A bare tick-list cannot be audited; evidence and a second checker make completion verifiable.\\ \hline
+Acceptance criteria, traceability matrix & Section 3 & Lets the next batch see what `done' meant for each feature.\\ \hline
+API specification, UI wireframes, editable diagrams & Section 4 & Diagrams and interfaces are hard to reconstruct if only images survive.\\ \hline
+Alternatives rejected, security architecture & Section 5 & Prevents the next batch from repeating failed approaches.\\ \hline
+Lint config, clean-clone build, stable main branch & Section 6 & Confirms the submitted code is the working code.\\ \hline
+Backup / restore, migrations, data dictionary, anonymisation & Section 8 & Protects data and avoids privacy breaches through sample data.\\ \hline
+Domain, SSL, cost and expiry details, monitoring, rollback & Section 9 & Most post-handover outages come from expired domains, certificates or free tiers.\\ \hline
+Coverage, UAT, performance and security test results & Section 10 & Shows the real quality state, not only that tests exist.\\ \hline
+Timeline (planned vs. actual), meeting minutes & Section 11 & Preserves decision history and links to the milestone timeline workbook.\\ \hline
+Effort estimates, technical debt, risks & Section 12 & Helps the next batch plan realistically.\\ \hline
+Known vulnerabilities, workarounds, issue links & Section 13 & Makes limitations actionable.\\ \hline
+User manual, viva feedback, demo accounts & Section 14 & Captures end-user documentation and examiner feedback for improvement.\\ \hline
+Account ownership transfer, rotation, access removal & Section 15 & Student-owned accounts are a common single point of failure; stale access is a security risk.\\ \hline
+Release notes, versioning scheme, archived release & Section 16 & Fixes a known-good baseline for the next batch.\\ \hline
+Code review checklist, contributor onboarding & Section 17 & Makes onboarding faster and keeps quality consistent.\\ \hline
+Repository ownership, stale PRs, .gitignore & Section 18 & Repositories on personal accounts are lost when students graduate.\\ \hline
+Intellectual property, NDA, dataset licences, integrity declaration & Section 19 & Academic and legal obligations that are otherwise easy to overlook.\\ \hline
+Handover meetings, recorded walkthrough, post-handover contact & Section 20 & Tacit knowledge is lost unless it is explicitly transferred.\\ \hline
+Data, models and research assets & Section 22 & Reproducibility for data and ML projects.\\ \hline
+Hardware, lab and physical assets & Section 23 & Covers embedded and lab-based projects, including returning equipment.\\ \hline
+Security, privacy and compliance & Section 24 & Consolidates data-protection and security checks.\\ \hline
+Operations and maintenance & Section 25 & Runbook, backups and expiry calendar for anything left running.\\ \hline
+Stakeholders, contacts, glossary & Section 26 and Appendices B, C & Shows who to ask and defines project vocabulary.\\ \hline
+Final verification, open items, sign-off & Section 27 & Independent proof that the handover works, with formal acceptance.\\ \hline
+\end{gridtable}

@@ -1,0 +1,76 @@
+\plainsection{Appendix F: Runbook}
+
+For the VM deployment. All commands run from the repository folder on the VM. The production stack is the Docker Compose
+project \texttt{amfa}; the testing stack is \texttt{amfa-test} (add \texttt{AMFA\_STACK=test} in front of the scripts).
+
+\plainsubsection{Start, stop, restart}
+
+\begin{gridtable}{|p{4.2cm}|p{11.2cm}|}
+\hline
+\head\textbf{To} & \textbf{Run}\\ \hline
+Deploy or redeploy everything & \texttt{bash deploy/vm-deploy.sh} (testing: \texttt{AMFA\_STACK=test bash deploy/vm-deploy.sh})\\ \hline
+See what is running & \texttt{docker compose -p amfa ps}\\ \hline
+Read a service's log & \texttt{docker compose -p amfa logs --tail 100 core} (or \texttt{face}, \texttt{voice}, \texttt{ueba}, \texttt{bands}, \texttt{demo-bank}, \texttt{caddy}, \texttt{retention})\\ \hline
+Restart one service & \texttt{docker compose -p amfa restart core}\\ \hline
+Stop the stack (keeps data) & \texttt{docker compose -p amfa stop}; start again with \texttt{docker compose -p amfa start}\\ \hline
+Check health & \texttt{https://<host>/readyz} answers ``ready''; the admin console's Overview shows each service's health\\ \hline
+Seed demo customers (testing only) & \texttt{AMFA\_STACK=test bash scripts/vm\_seed\_demo.sh}\\ \hline
+Jenkins & \texttt{bash deploy/jenkins/bootstrap.sh} sets it up or restarts it; see \file{deploy/jenkins/README.md}\\ \hline
+\end{gridtable}
+
+Normal deploys need none of this: merging to \texttt{main} makes Jenkins test, deploy testing, check a ₹100 payment end to
+end, then deploy production (Section 9).
+
+\plainsubsection{Rollback}
+
+\file{deploy/ci-deploy.sh} keeps the commit of the last stack that came up healthy in \file{deploy/.last-good-prod} (and
+\file{-test}) and rolls back to it by itself when a new deploy fails. To roll back by hand, revert the bad commit on
+\texttt{main} through a pull request; Jenkins deploys the revert. Images of the last good commit are kept, so a rollback
+does not rebuild.
+
+\plainsubsection{Troubleshooting}
+
+\begin{gridtable}{|p{5.2cm}|p{10.2cm}|}
+\hline
+\head\textbf{Symptom} & \textbf{Cause and fix}\\ \hline
+Core restarts in a loop with exit code 132 & The CPU lacks an instruction the language model library was built with. The build flags in \file{deploy/Dockerfile} switch them off; or run with \texttt{AMFA\_AGENT\_BACKEND=off}\\ \hline
+Every payment goes to manual review & No active risk model. Check with \texttt{python -m amfa.cli risk-candidate show} (inside the core container) or the core log; copy or train a model (Appendix K)\\ \hline
+Face or voice shows ``down'' in the console & That service is not running or its models are missing: check its log; run \file{scripts/fetch_models.py}\\ \hline
+Phone shows ``This content is blocked'' & The bank's address is not in the bank's allowed embed origins, or the bank was started with a local AMFA address. Fix the policy in the console (the core caches it for 60 s)\\ \hline
+Phone or browser refuses the HTTPS connection & Caddy's root certificate is not installed on it. Install \file{deploy/caddy-root.crt} (testing: \file{caddy-root.test.crt}) as a trusted certificate\\ \hline
+``retention purge failed'' in the core log & The purge ran as the app role. In Docker it must run in the \texttt{retention} container, which uses the owner role\\ \hline
+A change made on the VM disappeared & Jenkins reset the VM to \texttt{main}. Make changes through pull requests\\ \hline
+Jenkins shows the build unstable at ``Publish release'' & The GitHub token in \file{deploy/jenkins/.env} is empty or expired; replace it and run \texttt{bash deploy/jenkins/bootstrap.sh}\\ \hline
+\end{gridtable}
+
+\plainsubsection{Backup and restore}
+
+No backup runs today (open item 9). The minimum, for each of the three databases (\texttt{postgres-core} with database
+\texttt{amfa\_core}, \texttt{postgres-factors} with \texttt{amfa\_factors}, \texttt{postgres-bands} with \texttt{amfa\_bands}):
+
+\begin{small}
+\begin{verbatim}
+# backup (user: amfa_owner, amfa_factors or amfa_bands respectively)
+docker compose -p amfa exec -T postgres-core \
+  pg_dump -U amfa_owner -Fc amfa_core > core-$(date +%F).dump
+# restore into a stopped stack's fresh database
+docker compose -p amfa exec -T postgres-core \
+  pg_restore -U amfa_owner -d amfa_core --clean < core-2026-12-22.dump
+\end{verbatim}
+\end{small}
+
+Keep the dumps off the VM, and keep \file{deploy/.env} with them: without its master keys (\texttt{AMFA\_FACTOR\_MASTER\_KEYS} and the others) the sealed biometric templates in
+the factor database cannot be opened. The trained risk model folder (\file{models/risk/}) should be backed up the same way.
+
+\plainsubsection{Decommissioning}
+
+When the project is retired, or before the VM is handed back:
+\begin{enumerate}
+  \item Copy what must be kept: the database dumps if wanted, \file{models/risk/}, the voice anti-spoofing file, and the env
+        files, to storage the department controls.
+  \item Delete biometric data: \texttt{docker compose -p amfa down -v} and \texttt{docker compose -p amfa-test down -v}
+        remove the stacks and their volumes. Stop Jenkins the same way.
+  \item Revoke the Jenkins GitHub token on GitHub, and remove the VM's SSH keys.
+  \item Archive the repository on GitHub (Settings, Archive) once it has been moved to a department account.
+  \item Tell the college IT contact that the VM can be reclaimed.
+\end{enumerate}

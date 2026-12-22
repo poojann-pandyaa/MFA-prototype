@@ -1,0 +1,18 @@
+\section{README (Must Be Complete)}
+
+\begin{checklist}
+2.1 & Project overview & ☑ & \file{README.md}, opening paragraph & \\ \hline
+2.2 & Features list & ☑ & \file{README.md}: ``Customer app'' (table of actions), ``Risk model'', ``New customers'', ``Band switch'', ``Customer controls'', ``Voice check'' & \\ \hline
+2.3 & Tech stack & ◐ & Spread through \file{README.md} (``Layout'', ``Settings'') and \file{pyproject.toml}; no single tech-stack list. Section 3.3 of this document has the full list & \\ \hline
+2.4 & Prerequisites (OS, runtimes, accounts, hardware) & ☑ & \file{README.md}, ``Run on a server'' (Linux, Docker, 2+ vCPU, 8 GB RAM, port 443) and ``Run locally''; macOS notes & \\ \hline
+2.5 & Setup instructions (quick start) & ☑ & \file{README.md}, ``Run on a server (Docker)'': three commands & \\ \hline
+2.6 & Run instructions & ☑ & \file{README.md}, ``Run locally (development)'' and ``Testing on a phone over the internet'' & \\ \hline
+2.7 & Screenshots / demo link & ◐ & No screenshots in the README. Slides: \file{docs/presentation/Adaptive-MFA-Presentation.pdf}. Screenshots: Appendix L. Demo video: see 14.3 & \\ \hline
+2.8 & FAQ / common issues & ◐ & No FAQ heading. Common issues are covered in the macOS notes and the phone-tunnel notes of \file{README.md}, and in Appendix K (problems we hit) & \\ \hline
+2.9 & Maintainer contacts and link to the docs folder & ◐ & The README links to many files in \file{docs/} but names no maintainer. Contacts are in Appendix B of this document & \\ \hline
+\end{checklist}
+
+\notes
+The README is long (about 330 lines) and accurate, but written for someone who already knows the project. Two numbers in it
+are out of date: it says the Android app has 138 unit tests (there are 141, see 10.1), and the voice model file it asks you to
+``copy in from a teammate'' has no named location yet (22.3).

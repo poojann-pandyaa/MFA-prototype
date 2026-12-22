@@ -1,0 +1,70 @@
+\clearpage
+\plainsection{Appendix L: Screenshots}
+
+Taken on 22 December 2026 from a local run of the system with the simulated demo customers; no real person's data appears.
+The demo bank is shown at phone size, the admin console at desktop size. The face and voice services were not started in
+this run, so the admin overview shows them as ``down'', and the risk model was a copy trained on a laptop for the screenshots.
+
+\newcommand{\phoneshot}[2]{%
+  \begin{minipage}[t]{0.31\textwidth}\centering
+    \includegraphics[width=\linewidth]{#1}\par\smallskip
+    {\footnotesize #2}
+  \end{minipage}}
+
+\begin{figure}[htbp]
+  \centering
+  \phoneshot{01-welcome.png}{1. Welcome}\hfill
+  \phoneshot{02-sign-in.png}{2. Sign in}\hfill
+  \phoneshot{03-new-device.png}{3. A browser not seen before must be verified first}
+  \caption{Demo bank: getting in.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \phoneshot{04-home.png}{4. Home}\hfill
+  \phoneshot{05-amount.png}{5. Amount, to a known payee}\hfill
+  \phoneshot{08-confirm-code.png}{6. AMFA's code page, inside the bank app}
+  \caption{Demo bank: making a payment.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.31\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{06-review.png}\par\smallskip
+    {\footnotesize 7. Review: the checks AMFA chose and why, the staff review notice and the scam warning}
+  \end{minipage}\hfill
+  \phoneshot{07-behind-the-scenes.png}{8. Demo panel: threat level, fraud probability, top reasons, and what the old rule table would have asked}\hfill
+  \begin{minipage}[t]{0.31\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{09-result-held.png}\par\smallskip
+    {\footnotesize 9. Result: held for a quick staff review, with a timeline}
+  \end{minipage}
+  \caption{Demo bank: what AMFA decided and what the customer is told.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \phoneshot{10-activity.png}{10. Activity, with the held payment}\hfill
+  \phoneshot{11-security.png}{11. Security: ways to confirm it's you}\hfill
+  \begin{minipage}[t]{0.31\textwidth}\mbox{}\end{minipage}
+  \caption{Demo bank: activity and security.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{12-admin-overview.png}\par\smallskip
+  {\footnotesize 12. Admin console overview: requests in the last 24 hours, risk bands, decision source, service health}
+  \par\bigskip
+  \includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{13-admin-decisions.png}\par\smallskip
+  {\footnotesize 13. Decisions: risk, required checks, escalation and time taken for each request}
+  \caption{Admin console (1 of 2).}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{14-admin-manual-review.png}\par\smallskip
+  {\footnotesize 14. Manual review queue, with the reason each request was held}
+  \par\bigskip
+  \includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{15-admin-band-switch.png}\par\smallskip
+  {\footnotesize 15. Band switch: the bank's four amount bands and where each one stands}
+  \caption{Admin console (2 of 2).}
+\end{figure}

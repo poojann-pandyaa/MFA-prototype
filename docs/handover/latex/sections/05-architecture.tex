@@ -1,0 +1,61 @@
+\section{Architecture Documentation}
+
+\begin{checklist}
+5.1 & Architecture diagram (e.g., MVC, microservices) & ☑ & Figure~\ref{fig:overview} (services) and Figure~\ref{fig:deployment} (deployment); \file{docs/architecture.md} & \\ \hline
+5.2 & Data flow diagram & ☑ & Figure~\ref{fig:sequence}; what is stored where: \file{docs/architecture.md} section 7 and Appendix G & \\ \hline
+5.3 & Tech stack justification & ☑ & Table below; \file{docs/decision.md} Part 1 & \\ \hline
+5.4 & Key design decisions and rationale & ☑ & \file{docs/decision.md} (Part 2 feature by feature, Part 3 decision log); summary in 20.1 & \\ \hline
+5.5 & Alternatives considered and why they were rejected & ☑ & Table below & \\ \hline
+5.6 & Security architecture and trust boundaries & ☑ & Notes below; \file{docs/architecture.md} sections 3 and 8; \file{docs/proposal-ai-threat-management.md} section 6 & \\ \hline
+\end{checklist}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/deployment}
+  \caption{Deployment on the college VM: two stacks side by side, and Jenkins deploying from GitHub.}
+  \label{fig:deployment}
+\end{figure}
+
+\textbf{Why this stack.}
+
+\begin{gridtable}{|p{3.6cm}|p{11.8cm}|}
+\hline
+\head\textbf{Choice} & \textbf{Reason}\\ \hline
+Python and FastAPI & The models (face, voice, behaviour, risk) are all Python; one language for models and API. FastAPI gives typed request checking and an OpenAPI file for free.\\ \hline
+LightGBM for the risk model & Works well on tabular data, trains on a CPU, and can explain each decision (the top reasons shown to operators).\\ \hline
+Separate services per factor & A face or voice model can be upgraded or scaled without touching the core; biometric templates stay in their own database.\\ \hline
+PostgreSQL and Redis & PostgreSQL for records that must not be lost; Redis for replay protection and rate limits shared between replicas. SQLite only in development.\\ \hline
+Caddy & Automatic HTTPS, including its own certificate authority when there is no domain.\\ \hline
+Docker Compose, not Kubernetes & One VM; Compose is enough and every service still runs in its own container, so moving to Kubernetes later maps one to one.\\ \hline
+Kotlin and Jetpack Compose & Native camera and microphone access and the phone's secure hardware key, which a web page cannot use.\\ \hline
+Jenkins on the VM & The VM is not reachable from the internet, so GitHub cannot deploy to it; Jenkins on the VM polls GitHub and deploys locally.\\ \hline
+\end{gridtable}
+
+\textbf{Alternatives we rejected.}
+
+\begin{gridtable}{|p{4.2cm}|p{11.2cm}|}
+\hline
+\head\textbf{Alternative} & \textbf{Why not}\\ \hline
+Run face, voice and typing models on the phone & Faster to feel, but an attacker with a modified app could fake ``matched'', and the model could be copied out of the APK. The phone only coaches (face in frame, head pose); the server decides. \file{docs/architecture.md} section 4.\\ \hline
+Let the language model decide & It is slow on our hardware and cannot be audited like a fixed model. It may only add checks, never remove them.\\ \hline
+Keep the rule table as the decision & A fixed table cannot tell a routine large payment (weekly rent, a regular supplier) from an unusual one; the model compares each payment with the customer's own last 90 days. The rule table is still computed and logged as a baseline.\\ \hline
+Let the model lower checks from day one & It was trained on simulated customers only. The band switch makes it earn each amount band on real outcomes first (\file{docs/rbi-banded-data-collection.md}).\\ \hline
+Store exact amounts in the band switch's records & Measured: bands cost little accuracy and keep the records anonymous (\file{docs/amount-bands-accuracy.md}).\\ \hline
+Give the app's database role delete rights so retention can run & Would weaken the append-only audit tables. Retention runs as the table owner in its own container instead.\\ \hline
+GitHub webhooks to trigger deploys & The VM cannot be reached from GitHub. Jenkins polls every 2 minutes.\\ \hline
+\end{gridtable}
+
+\notes
+\textbf{Trust boundaries.}
+\begin{itemize}
+  \item \textbf{Phone to AMFA.} HTTPS, and inside it face pictures, voice recordings and typing data are encrypted to AMFA's
+        own key (ECIES with P-256, HKDF-SHA256, AES-256-GCM), bound to the session, factor and challenge. A proxy or the bank
+        cannot read them, and a captured box cannot be replayed. The Android app refuses to send if the key changes.
+  \item \textbf{Bank to AMFA.} Every request is signed with the bank's API key; each key has scopes. Webhooks back to the bank are signed.
+  \item \textbf{Core to services.} Face, voice, UEBA and band services sit on an internal network, accept only signed requests
+        from the core, and refuse replays.
+  \item \textbf{Approval to bank.} The proof is signed, bound to the amount and payee, and consumed once.
+  \item \textbf{Inside the core.} The audit log is hash-chained and append-only for the app's database role. Biometric templates
+        are sealed in the factor database; the core keeps only ids and results. Relaxing protection needs two operators.
+\end{itemize}
+Gaps are listed in 13.4.

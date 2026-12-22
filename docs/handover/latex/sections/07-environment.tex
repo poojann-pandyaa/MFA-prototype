@@ -1,0 +1,16 @@
+\section{Dependency and Environment Setup}
+
+\begin{checklist}
+7.1 & Dependency file present (requirements.txt / package.json / etc.) & ☑ & \file{requirements/} (base, core, face, voice, ueba, dev); \file{pyproject.toml}; \file{mfa-android/app/build.gradle.kts}; \file{sdk/python/pyproject.toml} & \\ \hline
+7.2 & Versions specified (lock file committed) & ☑ & Every Python package is pinned to an exact version in \file{requirements/*.txt}; the Gradle wrapper is committed. Models are pinned by SHA-256 (\file{amfa/common/artifacts.py}) & \\ \hline
+7.3 & .env.example file included & ☑ & \file{deploy/.env.example}; \file{deploy/jenkins/.env.example} & \\ \hline
+7.4 & Environment variables documented & ☑ & \file{README.md} ``Settings'' table; \file{amfa/config.py} for the full list & \\ \hline
+7.5 & Setup instructions verified on a clean machine & ◐ & The CI image installs everything from the pinned files on a clean Python 3.13 image (verified 22 Dec 2026). A full manual setup on a clean machine has not been done; Appendix K is the written walkthrough for it & \\ \hline
+7.6 & Supported OS and runtime versions stated & ☑ & Server: Linux with Docker. Development: Linux or macOS, Python 3.11+ (3.12 on macOS). Android: 8.0 (API 26) to 16 (API 36); build with JDK 17+ & \\ \hline
+7.7 & Third-party licence compatibility reviewed & ◐ & Model licences are recorded in \file{amfa/common/artifacts.py} and Appendix H. Not reviewed: the licence terms of the LCC-FASD dataset; \file{amfa/factors/ueba/NOTICE.ueba} still has unfilled placeholders (19.2) & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Windows.} On a Windows checkout git converts \file{models/face/deploy.prototxt} to Windows line endings, its checksum
+no longer matches the pin, and the face anti-spoofing model refuses to load. Linux checkouts (CI, the VM) are not affected.
+Clone with \texttt{git config core.autocrlf false}, or add a \file{.gitattributes} line marking \file{models/**} as binary (open item 10).

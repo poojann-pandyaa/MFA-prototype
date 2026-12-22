@@ -1,0 +1,19 @@
+\section{Operations and Maintenance}
+
+\begin{checklist}
+25.1 & Runbook: how to start, stop, restart and troubleshoot the system & ☑ & Appendix F & \\ \hline
+25.2 & Backup schedule and last successful backup date & ☐ & No backup schedule; no backup has been taken. Procedure in Appendix F (open item 9) & \\ \hline
+25.3 & Scheduled jobs / cron tasks listed & ☑ & Notes below & \\ \hline
+25.4 & Expiry calendar: domains, SSL certificates, API keys, free-tier credits & ◐ & Appendix I; two dates still open & \\ \hline
+25.5 & Support owner named for the period after handover & ◐ & \fillin{Q11}{support owner after handover, and until when} & \\ \hline
+25.6 & Decommissioning steps if the project is retired & ☑ & Appendix F, ``Decommissioning'' & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Scheduled jobs.} There is no cron; these run inside the services.
+\begin{itemize}
+  \item Every hour: the 90-day purge (the \texttt{retention} container in Docker), and the band service's expiry of row links.
+  \item Every night: grading of each amount band (band switch) and refresh of peer-group statistics.
+  \item Every 2 minutes: Jenkins checks GitHub for new commits.
+  \item Continuously: the core's sweeper resends band rows the band service could not take yet.
+\end{itemize}

@@ -1,0 +1,54 @@
+% Main tables of the core database. Editable source for Figure "ER diagram" (row 8.2).
+% Solid arrows are foreign keys (many -> one). Dashed arrows link by id without a foreign key.
+\begin{tikzpicture}[
+  ent/.style={draw=boxline, rounded corners=1pt, fill=gray!10, font=\scriptsize\ttfamily, minimum width=2.4cm, minimum height=0.6cm},
+  fk/.style={-{Stealth[length=1.8mm]}, draw=black!70},
+  ref/.style={-{Stealth[length=1.8mm]}, draw=black!55, dashed}
+]
+  % row 1: bank level
+  \node[ent] (tenant)   at (4.5,0)    {tenant};
+  \node[ent] (policy)   at (0,0)      {policy\_version};
+  \node[ent] (apikey)   at (0,-1.1)   {api\_key};
+  \node[ent] (operator) at (9,0)      {operator};
+
+  % row 2: customer level
+  \node[ent] (customer) at (4.5,-2.4) {customer};
+  \node[ent] (device)   at (0,-2.4)   {device};
+  \node[ent] (enrol)    at (0,-3.5)   {enrollment};
+  \node[ent] (payee)    at (9,-2.4)   {known\_payee};
+  \node[ent] (phase)    at (9,-3.5)   {customer\_phase};
+
+  % row 3: one request
+  \node[ent] (txn)      at (4.5,-4.8) {txn};
+  \node[ent] (decision) at (0,-6.0)   {decision};
+  \node[ent] (proof)    at (3,-6.0)   {proof};
+  \node[ent] (review)   at (6,-6.0)   {review\_case};
+  \node[ent] (label)    at (9,-6.0)   {risk\_label};
+
+  % row 4: the checks
+  \node[ent] (session)  at (4.5,-7.3) {auth\_session};
+  \node[ent] (challenge) at (1.5,-8.5) {challenge};
+  \node[ent] (attempt)  at (4.5,-8.5) {attempt};
+  \node[ent] (otp)      at (7.5,-8.5) {otp\_code};
+
+  % foreign keys
+  \draw[fk] (policy) -- (tenant);
+  \draw[fk] (apikey.east) -- (tenant.south west);
+  \draw[fk] (operator) -- (tenant);
+  \draw[fk] (customer) -- (tenant);
+  \draw[fk] (device) -- (customer);
+  \draw[fk] (enrol.east) -- (customer.south west);
+  \draw[fk] (payee) -- (customer);
+  \draw[fk] (phase.west) -- (customer.south east);
+  \draw[fk] (txn) -- (customer);
+  \draw[fk] (session) -- (txn);
+  \draw[fk] (challenge) -- (session);
+  \draw[fk] (attempt) -- (session);
+  \draw[fk] (otp) -- (session);
+
+  % by id, no foreign key
+  \draw[ref] (decision.north) -- (txn.south west);
+  \draw[ref] (proof.north) -- (txn.south);
+  \draw[ref] (review.north) -- (txn.south);
+  \draw[ref] (label.north) -- (txn.south east);
+\end{tikzpicture}

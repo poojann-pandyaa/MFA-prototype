@@ -1,0 +1,13 @@
+\section{Data, Models and Research Assets (if applicable)}
+
+This applies: the project uses trained models for risk, face, voice and behaviour.
+
+\begin{checklist}
+22.1 & Datasets listed with source, size, format and licence & ☑ & Appendix H & \\ \hline
+22.2 & Data collection and preprocessing scripts included & ☑ & Simulated risk data: \file{amfa/engine/risk/scenarios.py}, exported by \texttt{python -m amfa.engine.risk.export}. Behaviour data: \file{amfa/factors/ueba/data/synth.py}. Voice: \file{scripts/voice_replay_augment.py}, \file{voice_pad_calibrate.py}, \file{voice_replay_train.py} & \\ \hline
+22.3 & Large files stored via Git LFS or shared storage, with location recorded & ◐ & Git LFS is not used. Downloadable models are fetched and checked by \file{scripts/fetch_models.py}. Two files cannot be downloaded: the voice anti-spoofing export \file{w2v2-aasist.onnx}, kept at \fillin{Q9}{where w2v2-aasist.onnx is kept and who has it}, and the trained risk model, which exists only on the VM (open item 2) & \\ \hline
+22.4 & Trained models / weights saved with version and training date & ◐ & Risk model \texttt{risk-20261120-081838} (trained 20 Nov 2026), on the VM only, with its model card (\texttt{card.json}) and checksums. Custom face anti-spoofing model and the voice replay head are committed. Behaviour models are trained by a script at setup. Appendix H & \\ \hline
+22.5 & Experiment logs, hyperparameters and random seeds recorded for reproducibility & ◐ & Risk model: seed 7 and 20,000 simulated customers by default, the search grid and fairness rounds in \file{amfa/engine/risk/train.py}, results in each model's \texttt{card.json}. No experiment tracker; earlier experiments were not logged & \\ \hline
+22.6 & Evaluation metrics and benchmark results documented & ☑ & \file{docs/dataset-evaluation.md}; \file{docs/regression-report.md}; \file{docs/band-switch-replay.md}; \file{docs/amount-bands-accuracy.md}; voice figures in \file{README.md}; Section 10 & \\ \hline
+22.7 & Ethics / consent approvals on file (if human or personal data was used) & ◐ & Team members recorded their own voices for testing (five speakers); the clips are labelled speaker1 to speaker5 and kept out of git. Team members also used their own faces when testing. Consent: \fillin{Q10}{written consent, or informal agreement within the team} & \\ \hline
+\end{checklist}

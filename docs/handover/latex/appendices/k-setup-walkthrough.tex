@@ -1,0 +1,157 @@
+\plainsection{Appendix K: Setup and Code Walkthrough}
+
+A walkthrough for someone who has never seen the project: first a local setup from a fresh clone, then a server, then a
+short tour of the code. It follows what we did on 22 December 2026 and the problems we hit.
+
+\plainsubsection{Before you start}
+
+\begin{itemize}
+  \item Python 3.12 or 3.13 (3.11 works; on macOS use 3.12), Git, and Docker if you want the server setup or the CI image.
+  \item About 10 GB of free disk for models and images; 8 GB of RAM.
+  \item Two files that are not downloadable. Ask for them before you start:
+    \begin{itemize}
+      \item the voice anti-spoofing export \file{models/voice/w2v2_aasist/w2v2-aasist.onnx} (location: Section 22.3);
+      \item a trained risk model folder for \file{models/risk/}, or an hour or more to train one yourself.
+    \end{itemize}
+  \item On Windows, clone with \texttt{git clone -c core.autocrlf=false \ldots}, or one face model file will not match its
+        checksum and refuse to load.
+\end{itemize}
+
+\plainsubsection{1. Local setup (development)}
+
+\begin{small}
+\begin{verbatim}
+git clone https://github.com/poojann-pandyaa/MFA-prototype.git && cd MFA-prototype
+python3 -m venv .venv
+.venv/bin/pip install -r requirements/dev.txt
+# download every model and check it against its pin
+.venv/bin/python scripts/fetch_models.py
+# behaviour models (a few seconds)
+.venv/bin/python -m amfa.factors.ueba.training.train
+# risk model (over an hour on a laptop)
+.venv/bin/python -m amfa.engine.risk.train --force
+\end{verbatim}
+\end{small}
+
+If you were given a trained risk model folder instead, copy it into \file{models/risk/} and skip the last line. \texttt{--force}
+is needed because the fairness gate fails for older customers (Section 12); without it the model is saved but not switched on.
+
+Start the services, each in its own terminal (or with \texttt{\&}):
+
+\begin{small}
+\begin{verbatim}
+.venv/bin/python -m amfa.cli serve face
+.venv/bin/python -m amfa.cli serve voice
+.venv/bin/python -m amfa.cli serve ueba
+AMFA_AGENT_BACKEND=off AMFA_PUBLIC_URL=http://127.0.0.1:8040 \
+  .venv/bin/python -m amfa.cli serve core --port 8040
+\end{verbatim}
+\end{small}
+
+The core creates its tables when it starts. Then create the platform admin, a bank and the bank's API key:
+
+\begin{small}
+\begin{verbatim}
+AMFA_BOOTSTRAP_PASSWORD='choose-a-long-password' \
+  .venv/bin/python -m amfa.cli init --admin-email admin@demo.local
+.venv/bin/python -m amfa.cli tenant create --name "Demo Bank" --slug demo-bank
+.venv/bin/python -m amfa.cli apikey create --tenant <tn_id> --name demo-bank \
+  --scopes users:write,users:read,transactions:write,transactions:read,proofs:verify,\
+events:read,policy:read,policy:write,webhooks:write
+\end{verbatim}
+\end{small}
+
+Give the key all these scopes. With the default scopes the key cannot read or change the bank's policy, and any script that
+does (like the deploy script) fails with \texttt{SCOPE\_REQUIRED}.
+
+Open the admin console at \texttt{http://127.0.0.1:8040/admin}, sign in, and in the bank's policy add
+\texttt{http://127.0.0.1:8050} to \texttt{allowedEmbedOrigins} (and \texttt{DEVICE} to the permitted factors if you will
+use the Android app). Then load the demo customers and start the demo bank:
+
+\begin{small}
+\begin{verbatim}
+.venv/bin/python scripts/seed_demo.py --tenant demo-bank \
+  --bank-state data/demo-bank-state.json --showcase
+AMFA_BASE_URL=http://127.0.0.1:8040 AMFA_TENANT_ID=<tn_id> \
+AMFA_TENANT_SLUG=demo-bank AMFA_KEY_ID=<ak_id> AMFA_KEY_SECRET=<secret> \
+BANK_SESSION_SECRET=$(openssl rand -hex 32) \
+BANK_STATE_FILE=data/demo-bank-state.json \
+  .venv/bin/uvicorn examples.demo_bank.bank:app --port 8050
+\end{verbatim}
+\end{small}
+
+Open \texttt{http://127.0.0.1:8050} and sign in as one of the demo customers (names and password in
+\file{scripts/seed_demo.py}). A browser the customer has not used before first asks ``Is this your new device?'', which needs
+a face check; to skip that in a demo, run the seed again with \texttt{--device <id>} using the device id the browser sends.
+One-time codes are printed in the core's log in development. Seeding replaces the customers, and the bank keeps them in
+memory, so stop the bank before seeding and start it after.
+
+Run the tests:
+
+\begin{small}
+\begin{verbatim}
+# about 5 minutes; add -m slow for the model training tests
+.venv/bin/python -m pytest
+cd mfa-android && ./gradlew :app:testDebugUnitTest
+\end{verbatim}
+\end{small}
+
+\plainsubsection{2. Server setup (Docker)}
+
+On a Linux machine with Docker, 2+ vCPU, 8 GB RAM and port 443 open:
+
+\begin{small}
+\begin{verbatim}
+python3 -m venv .venv && .venv/bin/pip install -r requirements/base.txt
+.venv/bin/python scripts/fetch_models.py
+# build the voice layer-4 graph (needs w2v2-aasist.onnx in place)
+bash deploy/ci/fetch-models.sh
+# with a domain: bash deploy/vm-deploy.sh your.domain.example
+bash deploy/vm-deploy.sh
+\end{verbatim}
+\end{small}
+
+The script generates the secrets into \file{deploy/.env}, builds and starts every service behind Caddy, creates the admin and
+the demo bank, and prints the addresses. Without a domain, set \texttt{AMFA\_TLS=internal} the first time: Caddy then makes
+its own certificates and the script copies Caddy's root certificate to \file{deploy/caddy-root.crt} for phones and browsers.
+\texttt{AMFA\_STACK=test} builds the testing stack next to production. For Jenkins, see \file{deploy/jenkins/README.md}.
+
+\plainsubsection{3. A tour of the code}
+
+Follow one payment through the code; it touches almost everything.
+
+\begin{enumerate}
+  \item \textbf{The bank asks.} \file{examples/demo_bank/bank.py} receives ``send money'' from the customer and calls AMFA
+        through the tenant API (\file{amfa/core/api_tenant.py}), signed with the bank's key.
+  \item \textbf{AMFA decides.} \file{amfa/core/context_builder.py} gathers the context (device, payee, history);
+        \file{amfa/engine/decide.py} gets the threat level from the risk model (\file{amfa/engine/risk/scorer.py}), applies the
+        bank's policy and floors (\file{amfa/engine/policy.py}) and the band switch (\file{amfa/engine/band_switch.py}), and
+        writes a decision.
+  \item \textbf{The customer does the checks.} The bank opens AMFA's hosted pages (\file{amfa/core/static/pages/challenge.html}
+        and \file{static/js/challenge.js}). They talk to the customer API (\file{amfa/core/api_client.py}); the session is run
+        by \file{amfa/core/orchestrator.py}, which calls the factor services through \file{amfa/core/factors.py}.
+  \item \textbf{A factor checks.} For example \file{amfa/factors/voice/service.py}: speech, words, anti-spoofing
+        (\file{replay.py}), voiceprint. It returns a \texttt{FactorResult} (\file{amfa/common/contract.py}).
+  \item \textbf{The proof.} When the plan is met, \file{amfa/core/proofs.py} signs a single-use proof bound to the amount and payee.
+  \item \textbf{The bank acts.} The bank verifies and consumes the proof (\file{sdk/python/amfa_client.py} does this for a
+        real bank), then moves the money.
+  \item \textbf{Afterwards.} The outcome is recorded (\file{amfa/core/audit.py}, \file{learning_store.py}); after 90 days
+        \file{amfa/core/retention.py} deletes it.
+\end{enumerate}
+
+Where to make common changes:
+
+\begin{gridtable}{|p{5.2cm}|p{10.2cm}|}
+\hline
+\head\textbf{To change} & \textbf{Look in}\\ \hline
+Which checks each threat level asks for & The bank's policy (admin console, Policy); defaults in \file{amfa/engine/policy.py}\\ \hline
+What the risk model learns from & \file{amfa/engine/risk/features.py} and \file{scenarios.py}; retrain\\ \hline
+A face or voice threshold & Settings in \file{README.md} ``Settings'' (for example \texttt{AMFA\_VOICE\_MATCH\_THRESHOLD})\\ \hline
+A screen of the demo bank & \file{examples/demo_bank/static/js/screens/}\\ \hline
+A screen of AMFA's own pages & \file{amfa/core/static/pages/} and \file{amfa/core/static/js/}\\ \hline
+The Android app & \file{mfa-android/app/src/main/java/com/adaptivemfa/app/ui/}\\ \hline
+The deployment & \file{deploy/}, \file{Jenkinsfile}; needs the owner's review (\file{.github/CODEOWNERS})\\ \hline
+\end{gridtable}
+
+Then read, in order: \file{docs/flow.md} (what happens), \file{docs/architecture.md} (how it is built),
+\file{docs/decision.md} (why).

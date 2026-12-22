@@ -1,0 +1,21 @@
+\plainsection{Appendix J: Timeline}
+
+Actual dates, taken from the git history and pull requests (150 commits on \texttt{main}; by month: August 2, September 6,
+October 70, November 46, December 71, across all branches). Planned dates: \fillin{Q2}{planned milestones, if any were set}.
+
+\begin{gridtable}{|p{2.8cm}|p{3.8cm}|p{8.8cm}|}
+\hline
+\head\textbf{When} & \textbf{Phase} & \textbf{What was done}\\ \hline
+22 Aug 2026 & Start & Repository created\\ \hline
+September 2026 & Separate modules & Voice authentication with 1:N speaker identification (7--10 Sep); UEBA risk scoring with four behaviour dimensions (7--13 Sep); face authentication research branch. Each module on its own branch\\ \hline
+4--14 Oct 2026 & Integration & UEBA contract API (4 Oct); the platform in its \file{amfa/} layout (7 Oct); face, voice and UEBA branches brought in (14 Oct; \file{INTEGRATION.md})\\ \hline
+15--19 Oct 2026 & Customer app & Demo bank redesigned as one phone-first app with AMFA's check pages inside it; step progress, hold-to-talk voice\\ \hline
+Late October -- mid November 2026 & Risk model and evaluation & Trained risk model with fairness gate; regression reports (14--16 Nov); five simulated banks evaluated (16 Nov)\\ \hline
+14 Nov 2026 & Android app & Native Android app with view-model, HTTP and UI tests\\ \hline
+17--18 Nov 2026 & Band switch & Band switch, per-model-version trust, band service as its own service\\ \hline
+20 Nov 2026 & Merges & Pull requests \#10 to \#14: deployment fixes, SDK and presentation, one-time code delivery, device key policy, slide to cancel. Risk model \texttt{risk-20261120-081838} trained\\ \hline
+21--27 Nov 2026 & Risk model and customer choice & Customer check ladder planned; the DemoPay UPI scam model merged into the platform's risk model (25--27 Nov)\\ \hline
+3--5 Dec 2026 & CI/CD and VM & Jenkins pipeline (\#15, \#16); production and testing environments, check ladder, GitHub guardrails, Android release workflow, tests before deploy (\#17--\#22); payment recovery, payment check before production, each bank's own band edges (\#23--\#26)\\ \hline
+16--20 Dec 2026 & Fixes & Voice replay head (19 Dec); clearer setup errors, timed-out checks handled as their own case; phone fixes (\#27, 20 Dec)\\ \hline
+22 Dec 2026 & Handover & This checklist filled in; tests, coverage and dependency scan run; screenshots taken\\ \hline
+\end{gridtable}
