@@ -11,6 +11,7 @@
 \usepackage{graphicx}
 \usepackage{array}
 \usepackage{longtable}
+\usepackage{needspace}
 \usepackage{tabularx}
 \usepackage{enumitem}
 \usepackage{fancyhdr}
@@ -28,6 +29,8 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt}
 \urlstyle{same}
+\Urlmuskip=0mu plus 2mu
+\setlength{\emergencystretch}{2em}
 
 % ---------- characters used in the text ----------
 \newunicodechar{☐}{\Square}
@@ -48,6 +51,10 @@
 \titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.5em}{}
 \titlespacing*{\section}{0pt}{14pt}{6pt}
 \titlespacing*{\subsection}{0pt}{10pt}{4pt}
+% a heading never sits alone at the bottom of a page
+\usepackage{etoolbox}
+\preto\section{\Needspace{12\baselineskip}}
+\preto\subsection{\Needspace{10\baselineskip}}
 
 % Unnumbered headings that still go in the table of contents (front matter, appendices).
 \newcommand{\plainsection}[1]{\section*{#1}\addcontentsline{toc}{section}{#1}}
@@ -64,10 +71,13 @@
 % ---------- file paths: \file{amfa/core/db.py} breaks at slashes and needs no escaping ----------
 \newcommand{\file}{\path}
 
+% ragged-right paragraph column: no stretched gaps in narrow cells
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
 % ---------- checklist tables: same columns as the template ----------
 \newenvironment{checklist}{%
   \small
-  \begin{longtable}{|p{0.9cm}|p{4.5cm}|>{\centering\arraybackslash}p{1.0cm}|p{6.5cm}|p{1.4cm}|}
+  \begin{longtable}{|P{1.0cm}|P{4.5cm}|>{\centering\arraybackslash}p{1.1cm}|P{6.3cm}|P{1.4cm}|}
   \hline
   \rowcolor{headgray}\textbf{No.} & \textbf{Checklist item} & \textbf{Status} & \textbf{Link / Evidence} & \textbf{Verified by}\\ \hline
   \endhead
@@ -80,7 +90,7 @@
 \newcommand{\head}{\rowcolor{headgray}}
 
 % Notes under a checklist table.
-\newcommand{\notes}{\par\noindent\textbf{Notes.}\ }
+\newcommand{\notes}{\par\Needspace{6\baselineskip}\noindent\textbf{Notes.}\ }
 
 % ---------- placeholders for answers we do not have yet ----------
 % \fillin{Q2}{official start date} prints "[TO FILL Q2: official start date]" in orange, and lists it on the last page.
