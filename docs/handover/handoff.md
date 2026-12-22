@@ -79,25 +79,25 @@ Who can answer is a suggestion. Status: open until filled.
 
 | ID | What is needed | Where in the report (file: line) | Who can answer | Status |
 |---|---|---|---|---|
-| Q1 | Project ID or code (or "none assigned"); programme name; academic year / batch | `frontmatter/control.tex` 9, 10; `sections/01-overview.tex` 5, 7 | Preet / PE coordinator | open |
-| Q2 | Official start, end and final submission dates; planned milestones, if any were set; date the next batch starts | `sections/01-overview.tex` 10; `sections/11-sprints.tex` 13; `appendices/j-timeline.tex` 4; `frontmatter/control.tex` 18 | Preet / guide | open |
-| Q3 | Dheeraj's role (git shows he merged the DemoPay UPI scam model into the risk model) | `sections/01-overview.tex` 34; `appendices/b-contacts.tex` 12 | Dheeraj | open |
-| Q4 | Confirm Dr. V Sridhar as approver (department / coordinator) | `frontmatter/control.tex` 15; `appendices/b-contacts.tex` 17 | Preet / guide | open |
-| Q5 | Where the final project report is; the commit or date of the final submission; any poster, paper or publication; viva or examiner feedback | `sections/14-demo.tex` 4, 9, 11; `sections/06-codebase.tex` 12 | Team | open |
-| Q6 | Guide meetings: dates or count, how often updates went, whether minutes were kept | `sections/11-sprints.tex` 20, 23 | Abhijeet | open |
-| Q7 | Whether GitHub Issues were used; open pull requests; repository description and topics | `sections/13-known-issues.tex` 9; `sections/18-github.tex` 4, 7, 10 | Poojan (repo owner) | open |
-| Q8 | Date the college VM ends; who holds VM access and how it was shared (names or roles only) | `sections/09-deployment.tex` 11; `sections/15-access.tex` 9, 19, 29; `appendices/i-expiry-calendar.tex` 6 | Poojan / Preet | open |
-| Q9 | Where `w2v2-aasist.onnx` (voice anti-spoofing export) is kept and who has it; owner of open item 2 | `sections/22-data-models.tex` 8; `appendices/h-models-datasets.tex` 18; `sections/27-final.tex` 20 | Preet / Chahak (voice) | open |
-| Q10 | Consent for using the team's face and voice recordings (written, or informal) | `sections/19-licence.tex` 8; `sections/22-data-models.tex` 12; `appendices/h-models-datasets.tex` 35 | Team | open |
-| Q11 | Who answers the next batch's questions after handover, and until when; security incident contact; support owner; owner of open item 11 | `sections/20-handover-notes.tex` 11; `sections/24-security.tex` 8; `sections/25-operations.tex` 8; `sections/27-final.tex` 29 | Team / guide | open |
-| Q13 | Who owns the project's IP under IIIT Bangalore's policy (decides the licence, 19.1) | `sections/19-licence.tex` 6 | Guide | open |
-| Q14 | Whether the academic integrity / plagiarism declaration was submitted, and where | `sections/19-licence.tex` 9 | Team / PE coordinator | open |
-| Q15 | Who at the college provides the VM (IT contact) | `appendices/b-contacts.tex` 18 | Poojan / Preet | open |
-| Q16 | Confirm with the guide that the written walkthrough (Appendix K) is enough for 20.7, which says "recorded"; otherwise record one | `sections/20-handover-notes.tex` 10 | Preet, with the guide | open |
-| Q17 | Guides' email or phone, for the guides' copy only | `private/team-contacts.tex` 10--12 (not in the repo) | Preet | open |
-| Q18 | Technical lead, if the team named one | `appendices/b-contacts.tex` 9 | Team | open |
-| Q19 | Where the APK signing keystore file is kept and who holds it; who created the Jenkins GitHub token and when it expires; keystore validity | `sections/15-access.tex` 10, 31; `appendices/i-expiry-calendar.tex` 7, 11 | Poojan | open |
-| V1 | Demo video: the GitHub Release link, who is recording it, and by when | `sections/14-demo.tex` 6; `sections/27-final.tex` 21 | Teammate recording the video | open |
+| Q1 | Project ID or code (or "none assigned"); programme name; academic year / batch | `frontmatter/control.tex` 9, 10; `sections/01-overview.tex` 5, 7 | Preet / PE coordinator | answered 22 Dec: M.Tech and iM.Tech; batch 2025–2027; project ID CSE/DAS 801 |
+| Q2 | Official start, end and final submission dates; planned milestones, if any were set; date the next batch starts | `sections/01-overview.tex` 10; `sections/11-sprints.tex` 13; `appendices/j-timeline.tex` 4; `frontmatter/control.tex` 18 | Preet / guide | answered 23 Dec: start 12 Aug 2026; end and final submission 23 Dec 2026; no planned milestones (followed the sprints); next batch start not known |
+| Q3 | Dheeraj's role (git shows he merged the DemoPay UPI scam model into the risk model) | `sections/01-overview.tex` 34; `appendices/b-contacts.tex` 12 | Dheeraj | answered 22 Dec: a separate risk model (UPI scams) and its integration |
+| Q4 | Confirm Dr. V Sridhar as approver (department / coordinator) | `frontmatter/control.tex` 15; `appendices/b-contacts.tex` 17 | Preet / guide | answered 22 Dec: Dr. V Sridhar, co-ordinator |
+| Q5 | Where the final project report is; the commit or date of the final submission; any poster, paper or publication; viva or examiner feedback | `sections/14-demo.tex` 4, 9, 11; `sections/06-codebase.tex` 12 | Team | answered 23 Dec: report in the repo (docs/handover); final submission = last commit on main at handover; no poster or paper; no viva feedback yet |
+| Q6 | Guide meetings: dates or count, how often updates went, whether minutes were kept | `sections/11-sprints.tex` 20, 23 | Abhijeet | answered 23 Dec: weekly meetings with the guides; no minutes kept |
+| Q7 | Whether GitHub Issues were used; open pull requests; repository description and topics | `sections/13-known-issues.tex` 9; `sections/18-github.tex` 4, 7, 10 | Poojan (repo owner) | answered 22 Dec: no GitHub Issues; no open PRs (#27 merged); no description or topics |
+| Q8 | Date the college VM ends; who holds VM access and how it was shared (names or roles only) | `sections/09-deployment.tex` 11; `sections/15-access.tex` 9, 19, 29; `appendices/i-expiry-calendar.tex` 6 | Poojan / Preet | answered 22 Dec: end date not known; access held by Poojan Pandya; one login shared within the team |
+| Q9 | Where `w2v2-aasist.onnx` (voice anti-spoofing export) is kept and who has it; owner of open item 2 | `sections/22-data-models.tex` 8; `appendices/h-models-datasets.tex` 18; `sections/27-final.tex` 20 | Preet / Chahak (voice) | answered 22 Dec: a public Hugging Face download (22.3, Appendices H, K); open item 2 owner Poojan Pandya |
+| Q10 | Consent for using the team's face and voice recordings (written, or informal) | `sections/19-licence.tex` 8; `sections/22-data-models.tex` 12; `appendices/h-models-datasets.tex` 35 | Team | answered 22 Dec: informal agreement within the team, nothing written |
+| Q11 | Who answers the next batch's questions after handover, and until when; security incident contact; support owner; owner of open item 11 | `sections/20-handover-notes.tex` 11; `sections/24-security.tex` 8; `sections/25-operations.tex` 8; `sections/27-final.tex` 29 | Team / guide | answered: whole team answers questions until 30 Jun 2027; security contact Abhijeet Rai; open item 11 owner Abhijeet Rai (23 Dec) |
+| Q13 | Who owns the project's IP under IIIT Bangalore's policy (decides the licence, 19.1) | `sections/19-licence.tex` 6 | Guide | answered 23 Dec (from Abhijeet): IP shared between IIIT Bangalore and the student team |
+| Q14 | Whether the academic integrity / plagiarism declaration was submitted, and where | `sections/19-licence.tex` 9 | Team / PE coordinator | answered 22 Dec: not required for the PE |
+| Q15 | Who at the college provides the VM (IT contact) | `appendices/b-contacts.tex` 18 | Poojan / Preet | answered 22 Dec: M K Durai Murugan, Sr. IT & IS Manager (email in the private file only) |
+| Q16 | Confirm with the guide that the written walkthrough (Appendix K) is enough for 20.7, which says "recorded"; otherwise record one | `sections/20-handover-notes.tex` 10 | Preet, with the guide | answered 22 Dec: the written walkthrough (Appendix K) is enough |
+| Q17 | Guides' email or phone, for the guides' copy only | `private/team-contacts.tex` 10--12 (not in the repo) | Preet | answered 22 Dec: in `private/team-contacts.tex` only |
+| Q18 | Technical lead, if the team named one | `appendices/b-contacts.tex` 9 | Team | dropped 22 Dec: no technical lead; row removed |
+| Q19 | Where the APK signing keystore file is kept and who holds it; who created the Jenkins GitHub token and when it expires; keystore validity | `sections/15-access.tex` 10, 31; `appendices/i-expiry-calendar.tex` 7, 11 | Poojan | answered 23 Dec (from Poojan): keystore only as the GitHub secret, held by Poojan; validity about 25 years (default, not checked); Jenkins token created by Poojan, no expiry |
+| V1 | Demo video: the GitHub Release link, who is recording it, and by when | `sections/14-demo.tex` 6; `sections/27-final.tex` 21 | Teammate recording the video | answered 23 Dec: recorded by Devdeep Sarkar; in a Google Drive folder (link in 14.3), not a GitHub Release |
 
 Q12 (the quick checks) was answered and is not a placeholder. Line numbers move as text is edited; the grep above always works.
 
@@ -111,7 +111,8 @@ Q12 (the quick checks) was answered and is not a placeholder. Line numbers move 
 
 - **Compiling:** on Overleaf (no LaTeX on the laptop).
 - **Placeholders:** visible `\fillin` markers, tracked in the table above; `\finaltrue` refuses to build while any is left.
-- **Demo video (row 14.3, Mandatory):** a teammate records it and publishes it as a GitHub Release asset, not in git.
+- **Demo video (row 14.3, Mandatory):** recorded by Devdeep Sarkar on 23 Dec 2026 and kept in a Google Drive folder (link in
+  14.3), not in git. The folder must stay shared as "anyone with the link can view", because the repository is public.
 - **Setup walkthrough (row 20.7, Mandatory):** written in the report as Appendix K (setup from a fresh clone and a tour of
   the code). The checklist row says "recorded"; Q16 is to confirm with the guide whether the written version is enough.
 - **Screenshots** live in `latex/figures/screenshots/` so the Overleaf zip has them (moved from `evidence/screenshots/`).
@@ -174,3 +175,9 @@ the report as a risk (12.6) and open item 2.
 | 22 Dec 2026 | Preet | Decided: compile on Overleaf; missing answers become `\fillin` markers tracked here; teammate records the demo video as a GitHub Release asset; setup walkthrough written in the report |
 | 22 Dec 2026 | Preet | Wrote the whole report in `latex/` (sections 1--27, appendices A--L, four diagrams) with placeholders; moved the screenshots into `latex/figures/screenshots/`; scanned all history for secrets (none); rewrote this file around the report. Not yet compiled |
 | 22 Dec 2026 | Preet | Decided to keep roll numbers and emails out of the repo; Preet shares `private/team-contacts.tex` directly. Added `latex/team-contacts.example.tex` (format only) and placement steps here |
+| 22 Dec 2026 | Devdeep | First Overleaf build checked (guides' copy). Narrowed 13 tables that ran past the right margin, kept the team table's header with its rows, made the revision history's dates ragged. Updated Devdeep's line (team table, Appendix B). Q9: `w2v2-aasist.onnx` is a public Hugging Face download, so corrected 2.9, 6.8, 12.3, 21.2, 22.3, open item 2 and Appendices F, H and K (download command added). Added the voice rebuild to Appendix J and the December phone test round to 10.6 |
+| 22 Dec 2026 | Devdeep | Table cells ragged-right (no stretched gaps); table headers repeat on each new page; Appendix B's email column widened and kept off a page end; Devdeep's line reworded |
+| 22 Dec 2026 | Devdeep | Appendix B: guides' and coordinator's emails and the IT contact's email added to the private file only (Q17, Q15); IT contact named; Q4 confirmed; technical-lead row removed (Q18); Sundar N listed as co-guide only; Abhijeet's face model and Devdeep's UEBA integration added |
+| 22 Dec 2026 | Devdeep | Filled answers from Devdeep: Q1, Q3, Q4, Q7, Q8, Q9, Q10, Q14, Q16 in full; Q2, Q5, Q6, Q11, V1 in part (see the table). Q13 and Q19 still open. PR #27 is merged into main |
+| 23 Dec 2026 | Devdeep | Filled Q2, Q5, Q6, Q11, Q13 and Q19 from Abhijeet's and Poojan's answers. Only V1 (demo video link) is left |
+| 23 Dec 2026 | Devdeep | Demo video link added (Google Drive folder). No placeholders are left |
