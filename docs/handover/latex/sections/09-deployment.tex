@@ -8,7 +8,7 @@
 9.5 & Domain, DNS and SSL certificate details with expiry dates & ◐ & No domain was bought. Host names come from sslip.io (free wildcard DNS, no expiry). Caddy issues its own certificates from an internal authority and renews them by itself; phones and browsers must install Caddy's root certificate. Nothing to renew by hand & \\ \hline
 9.6 & Monitoring, logging and alerting setup & ◐ & Health endpoints (\texttt{/healthz}, \texttt{/readyz}; each service \texttt{/health}), Docker health checks, container logs, the admin console's service health panel, and Jenkins' commit status on GitHub. No alerting and no metrics dashboard & \\ \hline
 9.7 & Rollback procedure & ☑ & \file{deploy/ci-deploy.sh} rolls back to the last good commit by itself if the new stack does not become ready. Manual rollback: Appendix F & \\ \hline
-9.8 & Hosting cost, free-tier limits and plan expiry dates & ◐ & Cost: nothing (college VM, free tools). The VM is temporary; it ends on \fillin{Q8}{date the college VM ends}. Appendix I & \\ \hline
+9.8 & Hosting cost, free-tier limits and plan expiry dates & ◐ & Cost: nothing (college VM, free tools). The VM is temporary; its end date is not known yet (ask the college IT contact, Appendix B). Appendix I & \\ \hline
 \end{checklist}
 
 \notes
