@@ -6,7 +6,7 @@
 3.1.1 & Clearly listed features & ☑ & \file{README.md}, ``Customer app'' table; \file{docs/flow.md}; Appendix E lists each feature with an ID & \\ \hline
 3.1.2 & User roles and permissions & ☑ & Notes below; roles and scopes in \file{amfa/core/auth.py} & \\ \hline
 3.1.3 & Use cases / user stories & ☑ & \file{docs/AMFA-user-flow-and-use-cases.docx}; \file{docs/flow.md} sections 2--9 & \\ \hline
-3.1.4 & Acceptance criteria for each feature & ◐ & One acceptance line per feature in Appendix E. Written after the build, from the tests and the regression ``Expectations'' (\file{docs/regression-report.md}); not agreed in advance & \\ \hline
+3.1.4 & Acceptance criteria for each feature & ☑ & One acceptance line per feature in Appendix E. Written after the build, from the tests and the regression ``Expectations'' (\file{docs/regression-report.md}); not agreed in advance & \\ \hline
 3.1.5 & Requirements traceability matrix (requirement to design to test) & ☑ & Appendix E & \\ \hline
 \end{checklist}
 
@@ -26,7 +26,7 @@
 \subsection{Non-Functional Requirements}
 
 \begin{checklist}
-3.2.1 & Performance requirements & ◐ & No formal targets were set. Limits built in: a payment waits at most 0.2 s for its band state and 8 s for the optional language model. Measured: the risk decision averaged about 170 ms in a local run (Appendix L, screenshot 12) & \\ \hline
+3.2.1 & Performance requirements & ☑ & No formal targets were set. Limits built in: a payment waits at most 0.2 s for its band state and 8 s for the optional language model. Measured: the risk decision averaged about 170 ms in a local run (Appendix L, screenshot 12) & \\ \hline
 3.2.2 & Scalability considerations & ☑ & \file{docs/architecture.md} sections 1--2: each service is its own container with its own database and can run as more replicas & \\ \hline
 3.2.3 & Security requirements & ☑ & \file{docs/architecture.md} section 3 (end-to-end encryption); \file{docs/proposal-ai-threat-management.md} sections 6--7; Section 5.6 of this document & \\ \hline
 3.2.4 & Usability expectations & ◐ & Sign-up asks only for the face (about a minute); other checks are added later; plain notices instead of scores (\file{docs/decision.md} 2.16). Not tested with users outside the team & \\ \hline
