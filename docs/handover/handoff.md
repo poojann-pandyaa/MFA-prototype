@@ -37,9 +37,26 @@ document, compiler pdfLaTeX. The draft prints every placeholder in orange and li
 | `\sircopytrue` | The copy for the guides: adds roll numbers and college emails from `private/team-contacts.tex` |
 | `\finaltrue` | The copy handed in: the build stops with an error if any placeholder is left |
 
-**The private file.** `latex/private/team-contacts.tex` holds the roll numbers and emails. It is in `latex/.gitignore` and
-is never committed. Get it from Preet. Put it in the zip only for the guides' copy; the repo copy works without it (the
-contact cells then read "Given in the guides' copy"). The guides' own email or phone (Q17) also go in that file.
+**The private file (roll numbers and emails).** It is kept out of the repo on purpose; Preet shares it directly.
+
+1. Get `team-contacts.tex` from Preet.
+2. Put it here, creating the `private` folder if it is missing:
+
+   ```
+   docs/handover/latex/
+   ├── main.tex
+   ├── team-contacts.example.tex   (format example, no real data)
+   └── private/
+       └── team-contacts.tex       (the real file, from Preet)
+   ```
+
+3. Never commit it. `latex/.gitignore` already ignores `private/`; `git status` should not list it. If it ever does, stop
+   and do not commit.
+4. It is only needed for the guides' copy: set `\sircopytrue` in `main.tex` and include the `private/` folder in the zip
+   you upload to Overleaf. The repo copy builds without it (the contact cells read "Given in the guides' copy").
+5. The guides' own email or phone (Q17) also go in that file, in place of its `\fillin` lines.
+
+`latex/team-contacts.example.tex` shows the exact format, with no real data, in case the file has to be written again.
 
 **Word.** If sir asks for .docx: build the PDF on Overleaf first, then `pandoc main.tex -o PHC-001.docx` from inside
 `latex/`. Pandoc cannot draw TikZ, so export the four diagrams from the PDF as PNG and insert them in Word by hand. Check the
@@ -156,3 +173,4 @@ the report as a risk (12.6) and open item 2.
 | 22 Dec 2026 | Preet | Committed and pushed the plan, this handoff note and the evidence to `preet018/doc` |
 | 22 Dec 2026 | Preet | Decided: compile on Overleaf; missing answers become `\fillin` markers tracked here; teammate records the demo video as a GitHub Release asset; setup walkthrough written in the report |
 | 22 Dec 2026 | Preet | Wrote the whole report in `latex/` (sections 1--27, appendices A--L, four diagrams) with placeholders; moved the screenshots into `latex/figures/screenshots/`; scanned all history for secrets (none); rewrote this file around the report. Not yet compiled |
+| 22 Dec 2026 | Preet | Decided to keep roll numbers and emails out of the repo; Preet shares `private/team-contacts.tex` directly. Added `latex/team-contacts.example.tex` (format only) and placement steps here |
