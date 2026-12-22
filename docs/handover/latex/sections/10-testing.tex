@@ -6,7 +6,7 @@
 10.3 & Test execution steps documented & ☑ & \file{README.md} ``Testing and evaluation''; \file{CONTRIBUTING.md}; Appendix K & \\ \hline
 10.4 & Known failing tests (if any) & ◐ & On Windows only: \file{tests/factors/face/test_pad.py::test_custom_model_loads_and_scores_in_range} (line endings, see 7). The 174 \texttt{slow} tests are skipped by default; one of them, \texttt{test\_riya\_examples}, sometimes fails and passes on a re-run & \\ \hline
 10.5 & Test coverage report & ☑ & 69\% of lines (9,457 of 13,616), measured 22 Dec 2026 in the CI image. Table below & \\ \hline
-10.6 & System / user acceptance test results & ◐ & No acceptance test with real users. System-level evaluation on simulated data: \file{docs/dataset-evaluation.md} (five simulated banks, 63 of 65 checks met); \file{docs/regression-report.md} (named customers through the whole decision path); voice results in \file{README.md} ``Voice check'' & \\ \hline
+10.6 & System / user acceptance test results & ◐ & No acceptance test with real users. System-level evaluation on simulated data: \file{docs/dataset-evaluation.md} (five simulated banks, 63 of 65 checks met); \file{docs/regression-report.md} (named customers through the whole decision path); voice results in \file{README.md} ``Voice check''. December 2026 test round on a team phone against a test stack: 47 phone tests, 41 scripted API scenarios and 69 automated voice and typing cases, with the failures fixed in \#27 (results workbook kept by the team, not in the repository) & \\ \hline
 10.7 & Performance, load and security test results & ◐ & No load test. Security: dependency scan (24.1); security review of the band switch in \file{docs/rbi-banded-data-collection.md} (Phase 5); a scan of the whole git history found no committed keys or tokens & \\ \hline
 10.8 & Test data and fixtures included & ☑ & \file{tests/conftest.py}; simulated customers in \file{amfa/demo/personas.py} and \file{amfa/engine/risk/scenarios.py}; face model files in \file{models/face/} & \\ \hline
 \end{checklist}
@@ -14,9 +14,9 @@
 \notes
 \textbf{Coverage by package} (\texttt{pytest --cov}, default test selection, 22 Dec 2026):
 
-\begin{gridtable}{|p{5cm}|>{\raggedleft\arraybackslash}p{2.4cm}|>{\raggedleft\arraybackslash}p{2.4cm}|}
+\begin{gridtable}{|P{5cm}|>{\raggedleft\arraybackslash}p{2.4cm}|>{\raggedleft\arraybackslash}p{2.4cm}|}
 \hline
-\head\textbf{Package} & \textbf{Lines} & \textbf{Covered}\\ \hline
+\head\textbf{Package} & \textbf{Lines} & \textbf{Covered}\\ \hline\endhead
 \file{amfa/bands} & 1,206 & 97\%\\ \hline
 \file{examples/demo_bank} & 645 & 91\%\\ \hline
 \file{sdk/python} & 115 & 91\%\\ \hline
