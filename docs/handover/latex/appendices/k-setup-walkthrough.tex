@@ -8,11 +8,8 @@ short tour of the code. It follows what we did on 22 December 2026 and the probl
 \begin{itemize}
   \item Python 3.12 or 3.13 (3.11 works; on macOS use 3.12), Git, and Docker if you want the server setup or the CI image.
   \item About 10 GB of free disk for models and images; 8 GB of RAM.
-  \item Two files that are not downloadable. Ask for them before you start:
-    \begin{itemize}
-      \item the voice anti-spoofing export \file{models/voice/w2v2_aasist/w2v2-aasist.onnx} (location: Section 22.3);
-      \item a trained risk model folder for \file{models/risk/}, or an hour or more to train one yourself.
-    \end{itemize}
+  \item One thing cannot be downloaded: a trained risk model folder for \file{models/risk/}. Ask for it, or allow an
+        hour or more to train one yourself.
   \item On Windows, clone with \texttt{git clone -c core.autocrlf=false \ldots}, or one face model file will not match its
         checksum and refuse to load.
 \end{itemize}
@@ -24,6 +21,13 @@ short tour of the code. It follows what we did on 22 December 2026 and the probl
 git clone https://github.com/poojann-pandyaa/MFA-prototype.git && cd MFA-prototype
 python3 -m venv .venv
 .venv/bin/pip install -r requirements/dev.txt
+# the voice anti-spoofing model: a public download the script does not fetch
+HF=https://huggingface.co/SpeechAntiSpoofingBenchmarks/W2V2-AASIST
+mkdir -p models/voice/w2v2_aasist
+curl -L -o models/voice/w2v2_aasist/w2v2-aasist.onnx \
+  $HF/resolve/28cd1839f4b5c85ba7c5f09c2e12c3b1a835c4cc/w2v2-aasist.onnx
+# onnx lets the next script build the replay detector's layer-4 graph
+.venv/bin/pip install onnx==1.24.0
 # download every model and check it against its pin
 .venv/bin/python scripts/fetch_models.py
 # behaviour models (a few seconds)
@@ -104,7 +108,7 @@ On a Linux machine with Docker, 2+ vCPU, 8 GB RAM and port 443 open:
 \begin{verbatim}
 python3 -m venv .venv && .venv/bin/pip install -r requirements/base.txt
 .venv/bin/python scripts/fetch_models.py
-# build the voice layer-4 graph (needs w2v2-aasist.onnx in place)
+# download w2v2-aasist.onnx first, as in step 1; this builds its layer-4 graph
 bash deploy/ci/fetch-models.sh
 # with a domain: bash deploy/vm-deploy.sh your.domain.example
 bash deploy/vm-deploy.sh
@@ -112,7 +116,7 @@ bash deploy/vm-deploy.sh
 \end{small}
 
 The script generates the secrets into \file{deploy/.env}, builds and starts every service behind Caddy, creates the admin and
-the demo bank, and prints the addresses. Without a domain, set \texttt{AMFA\_TLS=internal} the first time: Caddy then makes
+the demo bank, and prints the addresses. Without a domain, set \texttt{AMFA\_TLS=\allowbreak internal} the first time: Caddy then makes
 its own certificates and the script copies Caddy's root certificate to \file{deploy/caddy-root.crt} for phones and browsers.
 \texttt{AMFA\_STACK=test} builds the testing stack next to production. For Jenkins, see \file{deploy/jenkins/README.md}.
 
@@ -141,9 +145,9 @@ Follow one payment through the code; it touches almost everything.
 
 Where to make common changes:
 
-\begin{gridtable}{|p{5.2cm}|p{10.2cm}|}
+\begin{gridtable}{|P{5.2cm}|P{10.2cm}|}
 \hline
-\head\textbf{To change} & \textbf{Look in}\\ \hline
+\head\textbf{To change} & \textbf{Look in}\\ \hline\endhead
 Which checks each threat level asks for & The bank's policy (admin console, Policy); defaults in \file{amfa/engine/policy.py}\\ \hline
 What the risk model learns from & \file{amfa/engine/risk/features.py} and \file{scenarios.py}; retrain\\ \hline
 A face or voice threshold & Settings in \file{README.md} ``Settings'' (for example \texttt{AMFA\_VOICE\_MATCH\_THRESHOLD})\\ \hline

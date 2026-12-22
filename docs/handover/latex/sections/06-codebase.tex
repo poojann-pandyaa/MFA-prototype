@@ -8,8 +8,8 @@
 6.5 & Docstrings / inline documentation & ◐ & Most modules start with a docstring saying what they own; not every function has one. The design notes in \file{docs/} carry most of the explanation & \\ \hline
 6.6 & Linter and formatter configuration included & ☐ & No linter or formatter configuration (no ruff, flake8, black or ktlint). Open item 10 & \\ \hline
 6.7 & No hard-coded paths, secrets or dead code & ◐ & No secrets in code or history (15.2.1). Settings come from environment variables. But \file{HANDOFF.md} contains the VM's address, login user, host names and a teammate's local path; open item 7 & \\ \hline
-6.8 & Project builds and runs from a fresh clone & ◐ & On 22 Dec 2026 the CI test image built from a clean checkout and 1,126 of 1,127 tests passed (10.4). Running the full system from a fresh clone also needs two model files that are not downloadable (22.3) & \\ \hline
-6.9 & Main branch is stable and matches the final submitted version & ◐ & \texttt{main} at pull request \#27 (20 Dec 2026) is what runs on the VM. Whether it is the submitted version: \fillin{Q5}{confirm the commit or date of the final submission} & \\ \hline
+6.8 & Project builds and runs from a fresh clone & ◐ & On 22 Dec 2026 the CI test image built from a clean checkout and 1,126 of 1,127 tests passed (10.4). Running the full system from a fresh clone also needs one model file downloaded by hand, and a trained risk model, which cannot be downloaded (22.3) & \\ \hline
+6.9 & Main branch is stable and matches the final submitted version & ◐ & \texttt{main} at pull request \#27 (20 Dec 2026) is what runs on the VM. The final submission is the last commit on \texttt{main} at handover & \\ \hline
 \end{checklist}
 
 \notes
