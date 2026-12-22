@@ -2,12 +2,12 @@
 \section{Project Overview}
 
 \begin{checklist}
-1.1 & Project title and project ID / code & ◐ & Adaptive MFA: risk-based multi-factor authentication for bank transactions. Project ID: \fillin{Q1}{project ID or code, or ``none assigned''} & \\ \hline
+1.1 & Project title and project ID / code & ☑ & Adaptive MFA: risk-based multi-factor authentication for bank transactions. Project ID: CSE/DAS 801 & \\ \hline
 1.2 & Short description (what problem it solves) & ☑ & Notes below; \file{README.md} (opening paragraph) & \\ \hline
-1.3 & Academic programme, department and academic year & ◐ & Project Elective (PE), IIIT Bangalore. Programme: \fillin{Q1}{programme name}. Year: \fillin{Q1}{academic year} & \\ \hline
-1.4 & Team members (previous batch) with roles and contact details & ◐ & Team table below. Contacts: Appendix B. One role still open (Q3) & \\ \hline
+1.3 & Academic programme, department and academic year & ☑ & Project Elective (PE), IIIT Bangalore. Programme: M.Tech and iM.Tech. Batch: 2025--2027 & \\ \hline
+1.4 & Team members (previous batch) with roles and contact details & ☑ & Team table below. Contacts: Appendix B & \\ \hline
 1.5 & Guide / mentor details (and external sponsor, if any) & ☑ & Guide: Prof. Mohan Ram C (adjunct faculty). Co-guide: Prof. Sundar N. Enrolled for the PE under Dr. V Sridhar. No external sponsor & \\ \hline
-1.6 & Project duration (start date, end date, final submission date) & ◐ & In the repository: first commit 22 Aug 2026, last merge to \texttt{main} 20 Dec 2026. Official dates: \fillin{Q2}{start, end and final submission dates} & \\ \hline
+1.6 & Project duration (start date, end date, final submission date) & ☑ & In the repository: first commit 22 Aug 2026, last merge to \texttt{main} 20 Dec 2026. Official start: 12 Aug 2026. End and final submission: 23 Dec 2026 (end of this term) & \\ \hline
 1.7 & Repository link(s) & ☑ & \url{https://github.com/poojann-pandyaa/MFA-prototype} (public; default branch \texttt{main}) & \\ \hline
 1.8 & Current project status (complete / partial / prototype) & ☑ & Working prototype. Deployed on a temporary college VM as a production stack and a testing stack. All customer data is simulated; there are no real fraud labels yet & \\ \hline
 \end{checklist}
@@ -23,15 +23,16 @@ for a closer look. The approval is bound to the exact amount and payee, so it ca
 The repository has the AMFA platform (a core service plus separate face, voice, behaviour and band-switch services), a demo
 bank web app, a native Android app, a Python SDK for banks, Docker deployment files and a Jenkins pipeline.
 
+\Needspace{12\baselineskip}
 \textbf{Team.}
 
-\begin{gridtable}{|p{4.2cm}|p{6.6cm}|p{4.6cm}|}
+\begin{gridtable}{|P{3.3cm}|P{6.3cm}|P{5.4cm}|}
 \hline
-\head\textbf{Member} & \textbf{Work on the project} & \textbf{Roll no. and email}\\ \hline
+\head\textbf{Member} & \textbf{Work on the project} & \textbf{Roll no. and email}\\ \hline\endhead
 Abhijeet Rai & Project leader (student coordinator). Face authentication model; decision model; Android app & \contact{Abhijeet}\\ \hline
 Chahak Agarwal & Voice authentication model; band switch; architecture & \contact{Chahak}\\ \hline
-Devdeep Sarkar & UEBA (typing and behaviour) & \contact{Devdeep}\\ \hline
-Dheeraj Muppiri & \fillin{Q3}{Dheeraj's role} & \contact{Dheeraj}\\ \hline
+Devdeep Sarkar & UEBA and app integration; phone tests and fixes (\#27), incl. voice check & \contact{Devdeep}\\ \hline
+Dheeraj Muppiri & A separate risk model (UPI scams) and its integration into the platform & \contact{Dheeraj}\\ \hline
 Lanka Lakshmisivani Reddy & UEBA (typing and behaviour) & \contact{Lanka}\\ \hline
 Poojan Pandya & Face authentication model; decision model; Android app & \contact{Poojan}\\ \hline
 Preet Chandrakar & Voice authentication model; band switch; architecture & \contact{Preet}\\ \hline
