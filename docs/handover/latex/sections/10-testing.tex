@@ -1,0 +1,36 @@
+\section{Testing}
+
+\begin{checklist}
+10.1 & Unit tests available & ☑ & Python: 58 test files in \file{tests/} (core, engine, factors), 1,127 tests run by default. Android: 141 JVM unit tests in \file{mfa-android/app/src/test/}, all passed on 22 Dec 2026 & \\ \hline
+10.2 & Integration tests available & ☑ & Tests that run the demo bank, core and services together: \file{tests/core/test_customer_app.py}, \file{test_risk_live_path.py}, \file{test_band_switch_e2e.py}, \file{test_bands_remote_e2e.py}, \file{test_learning_store_e2e.py}; browser JavaScript tested under Node (\file{test_*_js.py}); Android UI test \file{AppUiTest.kt} & \\ \hline
+10.3 & Test execution steps documented & ☑ & \file{README.md} ``Testing and evaluation''; \file{CONTRIBUTING.md}; Appendix K & \\ \hline
+10.4 & Known failing tests (if any) & ◐ & On Windows only: \file{tests/factors/face/test_pad.py::test_custom_model_loads_and_scores_in_range} (line endings, see 7). The 174 \texttt{slow} tests are skipped by default; one of them, \texttt{test\_riya\_examples}, sometimes fails and passes on a re-run & \\ \hline
+10.5 & Test coverage report & ☑ & 69\% of lines (9,457 of 13,616), measured 22 Dec 2026 in the CI image. Table below & \\ \hline
+10.6 & System / user acceptance test results & ◐ & No acceptance test with real users. System-level evaluation on simulated data: \file{docs/dataset-evaluation.md} (five simulated banks, 63 of 65 checks met); \file{docs/regression-report.md} (named customers through the whole decision path); voice results in \file{README.md} ``Voice check''. December 2026 test round on a team phone against a test stack: 47 phone tests, 41 scripted API scenarios and 69 automated voice and typing cases, with the failures fixed in \#27 (results workbook kept by the team, not in the repository) & \\ \hline
+10.7 & Performance, load and security test results & ◐ & No load test. Security: dependency scan (24.1); security review of the band switch in \file{docs/rbi-banded-data-collection.md} (Phase 5); a scan of the whole git history found no committed keys or tokens & \\ \hline
+10.8 & Test data and fixtures included & ☑ & \file{tests/conftest.py}; simulated customers in \file{amfa/demo/personas.py} and \file{amfa/engine/risk/scenarios.py}; face model files in \file{models/face/} & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Coverage by package} (\texttt{pytest --cov}, default test selection, 22 Dec 2026):
+
+\begin{gridtable}{|P{5cm}|>{\raggedleft\arraybackslash}p{2.4cm}|>{\raggedleft\arraybackslash}p{2.4cm}|}
+\hline
+\head\textbf{Package} & \textbf{Lines} & \textbf{Covered}\\ \hline\endhead
+\file{amfa/bands} & 1,206 & 97\%\\ \hline
+\file{examples/demo_bank} & 645 & 91\%\\ \hline
+\file{sdk/python} & 115 & 91\%\\ \hline
+\file{amfa/core} & 4,466 & 77\%\\ \hline
+\file{amfa/common} & 788 & 74\%\\ \hline
+\file{amfa/engine} & 2,684 & 66\%\\ \hline
+\file{amfa/factors} & 2,571 & 55\%\\ \hline
+\file{amfa/demo} & 724 & 31\%\\ \hline
+\file{amfa/cli.py} & 234 & 0\%\\ \hline
+\textbf{Total} & \textbf{13,616} & \textbf{69\%}\\ \hline
+\end{gridtable}
+
+Voice, measured in December 2026 with the real models on five team voices: own voice accepted on 56 of 58 checks, another
+team member's voice on 0 of 60, laptop replays on 0 of 35, three text-to-speech voices on 0 of 15.
+
+How to run everything: \texttt{python -m pytest} from the repository root (add \texttt{-m slow} for the model-training tests);
+\texttt{./gradlew :app:testDebugUnitTest} in \file{mfa-android}.

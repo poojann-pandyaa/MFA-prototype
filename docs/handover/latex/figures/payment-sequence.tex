@@ -1,0 +1,30 @@
+% One payment, end to end. Editable source for Figure "One payment" (row 4.2.3).
+\begin{tikzpicture}[
+  head/.style={draw=boxline, rounded corners=2pt, fill=gray!10, align=center, font=\small\bfseries, minimum width=2.8cm, minimum height=0.8cm},
+  life/.style={draw=black!40, dashed},
+  msg/.style={-{Stealth[length=2mm]}, draw=black!75},
+  txt/.style={font=\scriptsize, above, inner sep=1.5pt, fill=white}
+]
+  % participants
+  \node[head] (app)  at (0,0)    {Customer app};
+  \node[head] (bank) at (3.8,0)  {Bank};
+  \node[head] (core) at (7.8,0)  {AMFA core};
+  \node[head] (fact) at (11.6,0) {Factor services};
+  \foreach \x in {0,3.8,7.8,11.6} { \draw[life] (\x,-0.4) -- (\x,-10.6); }
+
+  % messages
+  \draw[msg] (0,-1.0)    -- node[txt] {1. send ₹45,000 to a payee} (3.8,-1.0);
+  \draw[msg] (3.8,-1.7)  -- node[txt] {2. new transaction (signed)} (7.8,-1.7);
+  \draw[msg] (7.8,-2.3) -- ++(0.7,0) -- ++(0,-0.45) -- ++(-0.7,0);
+  \node[font=\scriptsize, anchor=west, align=left] at (8.6,-2.5) {3. risk model, policy,\\band switch $\rightarrow$ plan};
+  \draw[msg] (7.8,-3.4)  -- node[txt] {4. plan and what to tell the customer} (3.8,-3.4);
+  \draw[msg] (3.8,-4.1)  -- node[txt] {5. review screen} (0,-4.1);
+  \draw[msg] (0,-4.8)    -- node[txt] {6. checks on AMFA's own pages (E2E box)} (7.8,-4.8);
+  \draw[msg] (7.8,-5.5)  -- node[txt] {7. verify (signed)} (11.6,-5.5);
+  \draw[msg] (11.6,-6.2) -- node[txt] {8. FactorResult} (7.8,-6.2);
+  \draw[msg] (7.8,-6.9)  -- node[txt] {9. checks done} (0,-6.9);
+  \draw[msg] (0,-7.6)    -- node[txt] {10. continue} (3.8,-7.6);
+  \draw[msg] (3.8,-8.3)  -- node[txt] {11. verify and consume the proof} (7.8,-8.3);
+  \draw[msg] (7.8,-9.0)  -- node[txt] {12. valid, bound to amount and payee, used} (3.8,-9.0);
+  \draw[msg] (3.8,-9.7)  -- node[txt] {13. sent (or held for review)} (0,-9.7);
+\end{tikzpicture}

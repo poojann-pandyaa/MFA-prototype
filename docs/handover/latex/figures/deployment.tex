@@ -1,0 +1,27 @@
+% Deployment on the college VM. Editable source for Figure "Deployment" (row 5.1).
+\begin{tikzpicture}[
+  box/.style={draw=boxline, rounded corners=2pt, align=center, font=\small, inner sep=5pt},
+  stack/.style={box, fill=gray!10, text width=5.2cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=black!70},
+  lbl/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt}
+]
+  \node[stack] (prod) at (0,0)
+    {\textbf{Production stack} (\texttt{amfa})\\[2pt]\footnotesize Caddy, core, face, voice, UEBA, band service,
+     demo bank, retention; 3 PostgreSQL and 3 Redis\\ no demo customers};
+  \node[stack] (test) at (6.2,0)
+    {\textbf{Testing stack} (\texttt{amfa-test})\\[2pt]\footnotesize same images, own network, ports and databases\\
+     seeded demo customers};
+  \node[box, fill=gray!10, text width=4.4cm] (jenkins) at (3.1,-2.6)
+    {\textbf{Jenkins} (container)\\\footnotesize tests, then deploys testing, then production};
+  \node[draw=boxline, dashed, rounded corners=4pt, inner sep=10pt, fit=(prod) (test) (jenkins),
+        label={[font=\small\bfseries, anchor=south west]north west:{College VM (temporary), Docker}}] (vm) {};
+
+  \node[box, text width=3.6cm] (github) at (3.1,-5.2)
+    {\textbf{GitHub}\\\footnotesize code, pull requests, Actions, Releases (APKs)};
+  \node[box, text width=3.2cm] (users) at (-2.3,-5.2) {Phones and browsers\\\footnotesize (college network)};
+
+  \draw[arr] (jenkins) -- node[lbl] {polls every 2 min} (github);
+  \draw[arr] (jenkins.north) -- ++(0,0.4) -| (prod.south);
+  \draw[arr] (jenkins.north) -- ++(0,0.4) -| (test.south);
+  \draw[arr] (users.north) -- node[lbl, left=2pt] {HTTPS} (users.north |- vm.south);
+\end{tikzpicture}

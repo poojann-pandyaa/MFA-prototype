@@ -1,0 +1,59 @@
+\plainsection{Appendix G: Data Dictionary and ER Diagram}
+
+The core's tables are defined in \file{amfa/core/db.py} (schema version 6), the band service's in \file{amfa/bands/models.py},
+and the biometric template tables in \file{amfa/factors/base.py}. Devices, payees and places are stored as keyed hashes; no
+table in the core holds a picture, a recording or an account number. For the columns of each table, read the class of the
+same name in those files.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/er-diagram}
+  \caption{Main tables of the core database and how they link. Solid arrows are foreign keys, from many to one; dashed arrows refer to a request by its id without a foreign key.}
+  \label{fig:er}
+\end{figure}
+
+\begin{gridtable}{|P{3.6cm}|P{11.8cm}|}
+\hline
+\head\textbf{Table} & \textbf{What a row is}\\ \hline\endhead
+\multicolumn{2}{|l|}{\textbf{Banks, operators and access}}\\ \hline
+\texttt{tenant} & A bank using AMFA\\ \hline
+\texttt{policy\_version} & One saved version of a bank's policy (factors, floors, optional features), kept as history\\ \hline
+\texttt{api\_key} & A bank's API key: id, hashed secret, scopes\\ \hline
+\texttt{webhook}, \texttt{webhook\_delivery} & Where a bank receives events, and each delivery attempt\\ \hline
+\texttt{operator}, \texttt{operator\_session} & An admin console user (platform admin or bank operator) and their sign-in sessions\\ \hline
+\texttt{signing\_key} & A key that signs proofs; rotated, old ones kept to verify\\ \hline
+\texttt{schema\_meta} & The schema version\\ \hline
+\multicolumn{2}{|l|}{\textbf{Customers and what AMFA knows about them}}\\ \hline
+\texttt{customer} & A bank's customer as AMFA sees them (the bank's id, status such as frozen)\\ \hline
+\texttt{enrollment} & Which factors a customer has set up (the template itself is in the factor database)\\ \hline
+\texttt{totp\_credential} & An authenticator-app secret, sealed\\ \hline
+\texttt{device}, \texttt{client\_token} & A customer's device (keyed hash, public key if any) and the tokens issued to it\\ \hline
+\texttt{known\_network}, \texttt{known\_payee} & Networks and payees a customer has used before (keyed hashes)\\ \hline
+\texttt{customer\_phase} & Whether the model knows this customer yet, and the evidence for it\\ \hline
+\texttt{customer\_profile} & Optional sign-up answers as bands, and bank-vouched regular payees\\ \hline
+\texttt{peer\_group\_stat} & How customers with the same answer pay, only for groups of 50 or more\\ \hline
+\texttt{bypass\_limit} & A customer's own ``no extra checks up to X a day''\\ \hline
+\texttt{check\_ladder} & A customer's chosen order of checks and extra checks per tier\\ \hline
+\texttt{trusted\_helper} & A family member's phone (label and keyed hash)\\ \hline
+\multicolumn{2}{|l|}{\textbf{One request, from start to proof}}\\ \hline
+\texttt{txn} & One request from a bank: type, amount, payee key, device key, status\\ \hline
+\texttt{decision} & The plan for it: threat level, model version, reasons, required checks, rules baseline\\ \hline
+\texttt{auth\_session} & The customer's session of checks for that request\\ \hline
+\texttt{challenge} & One check within the session (face, voice, code \ldots)\\ \hline
+\texttt{otp\_code} & A one-time code, stored hashed\\ \hline
+\texttt{attempt} & One try at a challenge and its result\\ \hline
+\texttt{proof} & The signed approval; marked when the bank consumes it\\ \hline
+\texttt{review\_case} & A held request waiting for, or decided by, a reviewer\\ \hline
+\texttt{risk\_label} & An outcome (genuine or fraud) for later training\\ \hline
+\texttt{security\_event} & Something a bank should know (spoof attempt, new device key, freeze)\\ \hline
+\texttt{audit\_log} & Every administrative action, hash-chained; append-only for the app role\\ \hline
+\multicolumn{2}{|l|}{\textbf{Band switch}}\\ \hline
+\texttt{learning\_row} & An anonymous record of one settled payment: amount band, small categories, what rules and model asked for, outcome, week\\ \hline
+\texttt{band\_gate} & Per bank and band: COLLECTING, ELIGIBLE or MODEL, with the last grading\\ \hline
+\texttt{band\_candidate} & A candidate model's progress in a band\\ \hline
+\texttt{band\_edges}, \texttt{band\_resort}, \texttt{band\_resort\_link} & A bank's own band edges, and the re-sorting of old rows after the edges change\\ \hline
+\texttt{band\_switch\_request} & A change waiting for a second operator (in the core)\\ \hline
+\texttt{band\_outbox} & Rows the band service could not take yet, to resend (in the core)\\ \hline
+\multicolumn{2}{|l|}{\textbf{Factor database}}\\ \hline
+templates (one table per factor) & Tenant, customer, the sealed template, quality metadata, time updated\\ \hline
+\end{gridtable}

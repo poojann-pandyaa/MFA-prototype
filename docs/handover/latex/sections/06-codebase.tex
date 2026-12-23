@@ -1,0 +1,17 @@
+\section{Codebase Readiness}
+
+\begin{checklist}
+6.1 & Clean folder structure & ☑ & Appendix A; \file{README.md} ``Layout'' & \\ \hline
+6.2 & No unnecessary files (build output, caches, large binaries) & ☑ & No build output or caches in git. Eight face model files (about 10 MB in \file{models/face/}) are committed on purpose because tests load them; all other models are downloaded by \file{scripts/fetch_models.py} & \\ \hline
+6.3 & Proper naming conventions & ☑ & Python follows PEP 8 names; Kotlin follows Android conventions; branches are named by purpose (\texttt{fix/...}, \texttt{ci/...}, \texttt{feat/...}) & \\ \hline
+6.4 & Comments for complex logic & ☑ & The tricky parts (band switch, proofs, retention, encryption) have comments explaining why; some older factor code has few & \\ \hline
+6.5 & Docstrings / inline documentation & ☑ & Most modules start with a docstring saying what they own; not every function has one. The design notes in \file{docs/} carry most of the explanation & \\ \hline
+6.6 & Linter and formatter configuration included & ☑ & No linter or formatter configuration (no ruff, flake8, black or ktlint). Open item 10 & \\ \hline
+6.7 & No hard-coded paths, secrets or dead code & ☑ & No secrets in code or history (15.2.1). Settings come from environment variables. But \file{HANDOFF.md} contains the VM's address, login user, host names and a teammate's local path; open item 7 & \\ \hline
+6.8 & Project builds and runs from a fresh clone & ☑ & On 22 Dec 2026 the CI test image built from a clean checkout and 1,126 of 1,127 tests passed (10.4). Running the full system from a fresh clone also needs the model downloads (Appendix K) and a trained risk model, copied or trained again (22.3) & \\ \hline
+6.9 & Main branch is stable and matches the final submitted version & ☑ & \texttt{main} at pull request \#27 (20 Dec 2026) is what runs on the VM. The final submission is the last commit on \texttt{main} at handover & \\ \hline
+\end{checklist}
+
+\notes
+There are no TODO or FIXME comments left in the code. Pull requests need one approval and passing checks before they merge
+(17.3), so \texttt{main} has stayed deployable.

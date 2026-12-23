@@ -1,0 +1,76 @@
+% PHC-001 Project Handover Checklist, filled in for Adaptive MFA.
+% Build with pdfLaTeX (Overleaf default). Upload this folder as a zip and set main.tex as the main document.
+
+\documentclass[11pt]{article}
+
+% The copy for the guides adds roll numbers and college emails from private/team-contacts.tex (not in the repo).
+\newif\ifsircopy
+\sircopyfalse            % change to \sircopytrue for the guides' copy
+
+% The final build refuses to finish while any [TO FILL ...] placeholder is left.
+\newif\iffinal
+\finaltrue               % \finalfalse prints the placeholder list for a draft
+
+\input{preamble}
+
+\ifsircopy
+  \IfFileExists{private/team-contacts.tex}{\input{private/team-contacts.tex}}{%
+    \PackageError{handover}{private/team-contacts.tex is missing}{The guides' copy needs it. Get it from Preet.}}
+\fi
+
+\begin{document}
+
+\input{frontmatter/title}
+\input{frontmatter/control}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\input{frontmatter/howto}
+
+\input{sections/01-overview}
+\input{sections/02-readme}
+\input{sections/03-requirements}
+\input{sections/04-design}
+\input{sections/05-architecture}
+\input{sections/06-codebase}
+\input{sections/07-environment}
+\input{sections/08-database}
+\input{sections/09-deployment}
+\input{sections/10-testing}
+\input{sections/11-sprints}
+\input{sections/12-roadmap}
+\input{sections/13-known-issues}
+\input{sections/14-demo}
+\input{sections/15-access}
+\input{sections/16-versioning}
+\input{sections/17-contribution}
+\input{sections/18-github}
+\input{sections/19-licence}
+\input{sections/20-handover-notes}
+\input{sections/21-misc}
+\input{sections/22-data-models}
+\input{sections/23-hardware}
+\input{sections/24-security}
+\input{sections/25-operations}
+\input{sections/26-stakeholders}
+\input{sections/27-final}
+
+\clearpage
+\input{appendices/a-folder-structure}
+\input{appendices/b-contacts}
+\input{appendices/c-glossary}
+\input{appendices/d-gap-analysis}
+\input{appendices/e-traceability}
+\input{appendices/f-runbook}
+\input{appendices/g-data-dictionary}
+\input{appendices/h-models-datasets}
+\input{appendices/i-expiry-calendar}
+\input{appendices/j-timeline}
+\input{appendices/k-setup-walkthrough}
+\input{appendices/l-screenshots}
+
+\iffinal\else\listoffillins\fi
+
+\end{document}

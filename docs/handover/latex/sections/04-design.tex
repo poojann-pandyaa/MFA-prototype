@@ -1,0 +1,68 @@
+\section{System Design Documentation}
+
+\subsection{High-Level Design (HLD)}
+
+\begin{checklist}
+4.1.1 & System overview diagram & ☑ & Figure~\ref{fig:overview}; also \file{docs/architecture.md} section 1 & \\ \hline
+4.1.2 & Major components / modules & ☑ & Table below & \\ \hline
+4.1.3 & External integrations (APIs / services) & ☑ & Bank: signed tenant API and signed webhooks (\file{sdk/python/amfa_client.py}). One-time codes: SMTP or a webhook to the bank (\file{docs/one-time-codes.md}). Model downloads: Appendix H & \\ \hline
+4.1.4 & Editable source files for all diagrams (draw.io, Figma, etc.) & ☑ & All diagrams are TikZ code in \file{docs/handover/latex/figures/}; edit them as text & \\ \hline
+\end{checklist}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/system-overview}
+  \caption{System overview. Solid arrows are requests; every arrow into the core is signed or encrypted.}
+  \label{fig:overview}
+\end{figure}
+
+\begin{gridtable}{|P{3.3cm}|P{4.1cm}|P{7.6cm}|}
+\hline
+\head\textbf{Component} & \textbf{Where} & \textbf{What it does}\\ \hline\endhead
+Core & \file{amfa/core} & Tenants, customers, sessions, challenges, proofs, audit log, admin console, hosted check pages, tenant and customer APIs\\ \hline
+Decision engine & \file{amfa/engine} & Risk model (LightGBM), bank policy and floors, the rule table (logged for comparison), optional language model that can only add checks\\ \hline
+Face service & \file{amfa/factors/face} & Face detection, matching, liveness (anti-spoofing) and head-turn gesture\\ \hline
+Voice service & \file{amfa/factors/voice} & Speech check, prompt check, anti-spoofing and replay detection, voiceprint match\\ \hline
+UEBA service & \file{amfa/factors/ueba} & Typing, touch and line-tracing behaviour profiles; replay guard\\ \hline
+Band service & \file{amfa/bands} & The band switch: anonymous rows per amount band, band states, nightly grading\\ \hline
+Demo bank & \file{examples/demo_bank} & A phone-first bank web app that asks AMFA before every money or account change\\ \hline
+Android app & \file{mfa-android} & Native Kotlin app for the demo bank, with camera, microphone and a key in the phone's secure hardware\\ \hline
+Bank SDK & \file{sdk/python} & One-file Python client a bank uses to call AMFA and verify proofs\\ \hline
+Deployment & \file{deploy}, \file{Jenkinsfile} & Docker images, Compose files, Caddy, Jenkins pipeline and deploy scripts\\ \hline
+\end{gridtable}
+
+\subsection{Low-Level Design (LLD)}
+
+\begin{checklist}
+4.2.1 & Module-level breakdown & ☑ & Notes below; \file{README.md} ``Layout'' & \\ \hline
+4.2.2 & Class diagrams & ◐ & No class diagrams were drawn. The one interface that matters across services, the factor contract, is described below (\file{amfa/common/contract.py}) & \\ \hline
+4.2.3 & Sequence diagrams (if applicable) & ☑ & Figure~\ref{fig:sequence} (one payment); \file{docs/flow.md} section 4 in words & \\ \hline
+4.2.4 & API specification (OpenAPI / Postman collection) & ☑ & \file{docs/handover/evidence/openapi-core.json}: core API, 73 paths and 88 operations, exported 22 Dec 2026. A running core in development mode also serves it at \texttt{/docs} & \\ \hline
+4.2.5 & UI / UX wireframes and mockups & ◐ & No wireframe or mockup files are kept. Screenshots of the built screens: Appendix L & \\ \hline
+\end{checklist}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/payment-sequence}
+  \caption{One payment, from the customer's tap to the bank moving the money.}
+  \label{fig:sequence}
+\end{figure}
+
+\notes
+\textbf{Modules inside the core and engine.}
+\begin{itemize}
+  \item \file{amfa/core/api_tenant.py}, \file{api_client.py}, \file{api_admin.py}: the bank's API, the customer's API (used by
+        the hosted pages and the app) and the admin console's API.
+  \item \file{amfa/core/orchestrator.py}: runs a session: asks the engine for a plan, issues challenges, collects factor results.
+  \item \file{amfa/core/proofs.py}: signs the single-use approval bound to amount and payee.
+  \item \file{amfa/core/audit.py}: the hash-chained audit log. \file{retention.py}: deletes data older than 90 days.
+  \item \file{amfa/engine/decide.py}: puts the plan together from the risk model, the bank policy and the floors.
+  \item \file{amfa/engine/risk/}: features, scenarios, training, scoring, readiness of new customers.
+  \item \file{amfa/engine/band_switch.py} and \file{amfa/bands/}: the band switch.
+\end{itemize}
+
+\textbf{The factor contract.} The core never imports a factor's code. It calls the face, voice and UEBA services over HTTP with
+a signed request and gets back a \texttt{FactorResult}: the factor name, a status, a score and its threshold, whether the
+evidence was live, an anti-spoofing result (\texttt{PadResult}: verdict, score, threshold, model, mode) and details.
+Enrolment returns an \texttt{EnrollResult} (enrolled or not, reason, quality). Any service that speaks this contract can
+replace one of ours. Contracts only grow: fields are added, never renamed or removed.

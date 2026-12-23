@@ -1,0 +1,11 @@
+# Roll numbers and college emails: only in the copy for the guides, never in the repo.
+private/
+# LaTeX build output
+*.aux
+*.log
+*.out
+*.toc
+*.fil
+*.synctex.gz
+*.fdb_latexmk
+*.fls

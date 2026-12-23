@@ -1,0 +1,32 @@
+\section{Contribution Guidelines}
+
+\begin{checklist}
+17.1 & Branching strategy documented & ☑ & \file{CONTRIBUTING.md}: a short-lived branch from the latest \texttt{main} for each change; nobody pushes to \texttt{main} & \\ \hline
+17.2 & Commit message format defined & ◐ & Not written down. In practice: a short summary line, often with a prefix (\texttt{feat:}, \texttt{fix:}, \texttt{docs:}, \texttt{test:}, \texttt{ci:}). Notes below & \\ \hline
+17.3 & Pull request process explained & ☑ & \file{CONTRIBUTING.md}; \file{.github/pull_request_template.md}; \file{.github/CODEOWNERS}; branch rules in \file{.github/rulesets/main.json} & \\ \hline
+17.4 & Code review checklist and coding standards & ◐ & The PR template asks what changed, how it was tested, and the risk. Review checklist in the notes below & \\ \hline
+17.5 & Onboarding steps for a new contributor & ◐ & Notes below; \file{CONTRIBUTING.md}; Appendix K & \\ \hline
+\end{checklist}
+
+\notes
+\textbf{Commit messages.} One line under about 70 characters saying what changed, in the present tense; a prefix for the kind
+of change when it helps (\texttt{fix: payment check that timed out is a 410}); a body only when the reason is not obvious.
+
+\textbf{Review checklist.}
+\begin{itemize}
+  \item Tests added or changed for the behaviour, and \texttt{pytest} (and the Android tests, if touched) pass.
+  \item No secret, key, env file or real personal data in the diff.
+  \item API and factor contracts only gain fields; nothing is renamed or removed.
+  \item A change that could weaken a check fails closed when something is missing or slow.
+  \item Docs in \file{docs/} or the README updated if behaviour or a setting changed.
+  \item Changes to \file{Jenkinsfile}, \file{deploy/}, \file{.github/} or the Android build file have the owner's approval.
+\end{itemize}
+
+\textbf{Onboarding.}
+\begin{enumerate}
+  \item Ask the repository owner to add you as a collaborator; accept the email invitation.
+  \item Clone the repository and set up a development environment (Appendix K).
+  \item Run the tests; read \file{docs/flow.md}, then \file{docs/architecture.md}, then \file{docs/decision.md}.
+  \item Run the demo locally and go through \file{docs/demo-script.md}.
+  \item Make your first change on a branch and open a pull request.
+\end{enumerate}

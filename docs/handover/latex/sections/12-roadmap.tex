@@ -1,0 +1,55 @@
+\section{Roadmap and Future Work}
+
+\begin{checklist}
+12.1 & Pending features & ☑ & Notes below; \file{docs/architecture.md} section 5; \file{docs/ai-approach.md} section 6; \file{docs/customer-limit.md} section 4 & \\ \hline
+12.2 & Suggested improvements & ☑ & Notes below & \\ \hline
+12.3 & Priority areas for next batch & ☑ & Table below & \\ \hline
+12.4 & Effort estimates for pending work & ◐ & Rough estimates in the table below, in person-weeks; our own judgement, not measured & \\ \hline
+12.5 & Technical debt list & ☑ & Notes below & \\ \hline
+12.6 & Risks and external dependencies for the next batch & ☑ & Notes below & \\ \hline
+\end{checklist}
+
+\textbf{Priorities for the next batch.}
+
+\begin{gridtable}{|P{0.55cm}|P{9.35cm}|P{2.3cm}|P{2.3cm}|}
+\hline
+\head\textbf{\#} & \textbf{Work} & \textbf{Effort} & \textbf{Why first}\\ \hline\endhead
+1 & Keep the project alive after the VM: move the repository and GitHub secrets to a guide or department account; save the trained risk model somewhere lasting & under 1 week & Nothing else works without it\\ \hline
+2 & Fix the fairness gate: older customers are asked for face or voice about 2.3 times as often as others (limit 1.25), so the model in use was switched on by hand & 3--4 weeks & Release gate fails today\\ \hline
+3 & Test with real people on real phones (with written consent) and calibrate the face and voice thresholds for phone cameras and rooms & 2--3 weeks & Thresholds were tuned on laptops\\ \hline
+4 & Database backups and versioned migrations & 1--2 weeks & No backup exists\\ \hline
+5 & End-to-end encryption in the web SDK, and the server key's fingerprint built into the Android app & 1--2 weeks & Closes two known gaps (13.4)\\ \hline
+\end{gridtable}
+
+\notes
+\textbf{Pending features and improvements.}
+\begin{itemize}
+  \item Timeouts, fallbacks and p50/p95 timing on the calls to the face, voice and UEBA services; scale on those numbers.
+  \item Per-service CI jobs and image tags; a manifest (version, hash, release-gate result) for the face, voice and UEBA models,
+        like the risk model already has.
+  \item Shadow mode and gradual rollout for new face and voice models.
+  \item Device attestation (Play Integrity or key attestation) so AMFA can trust which phone it is talking to.
+  \item Real outcomes: feed fraud reports and review verdicts back into training (the labels are stored already).
+  \item One-time code resend in the Android app; remember the bank sign-in across app restarts.
+\end{itemize}
+
+\textbf{Technical debt.}
+\begin{itemize}
+  \item No versioned database migrations; no backups (Section 8).
+  \item No linter or formatter configuration (6.6).
+  \item The local language model is too slow for its 8-second timeout on the VM (about 3.6 tokens a second).
+  \item Docker build contexts are large (0.3 to 1.8 GB each), so builds on the VM are slow.
+  \item Pillow 12.3.0 has known vulnerabilities fixed in 13.0.0 (24.1).
+  \item A few documents are out of date (13.1).
+\end{itemize}
+
+\textbf{Risks and external dependencies.}
+\begin{itemize}
+  \item The VM is temporary and belongs to the college. When it goes, the running stacks, Jenkins, the trained risk model and
+        any data on it go too (Appendix I).
+  \item The repository, the GitHub secrets (including the APK signing key) and the Jenkins token sit on one student's
+        personal GitHub account (15.1.5).
+  \item The risk model was trained only on simulated customers; there are no real fraud labels.
+  \item Model downloads depend on outside hosts (Hugging Face, OpenCV zoo, ASVspoof, Alpha Cephei). Each file is pinned by
+        hash, so a changed file is refused, but a removed file would have to be found elsewhere.
+\end{itemize}

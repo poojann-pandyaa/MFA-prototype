@@ -1,0 +1,42 @@
+% System overview. Editable source for Figure "System overview" (row 4.1.1).
+\begin{tikzpicture}[
+  box/.style={draw=boxline, rounded corners=2pt, align=center, font=\small, minimum height=0.9cm, inner sep=4pt},
+  svc/.style={box, fill=gray!10},
+  store/.style={draw=boxline, cylinder, shape border rotate=90, aspect=0.2, align=center, font=\scriptsize,
+                minimum height=0.9cm, minimum width=2.2cm, fill=gray!4},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=black!70},
+  lbl/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt}
+]
+  % callers
+  \node[box, text width=3.4cm] (phone) at (0,0) {Phone app or web pages\\(camera, mic, keyboard)};
+  \node[box, text width=3.4cm] (bank)  at (9,0) {Bank backend\\(demo bank)};
+
+  % edge and core
+  \node[box, minimum width=12.4cm] (edge) at (4.5,-1.9) {Edge: Caddy (HTTPS, rate limits)};
+  \node[svc, text width=6.0cm] (core) at (4.5,-3.8)
+    {\textbf{AMFA core}\\sessions, plans, proofs, audit log, admin console\\decision engine and risk model (LightGBM)};
+  \node[store] (coredb) at (9.9,-3.8) {Core DB\\and Redis};
+
+  % factor and band services
+  \node[svc, text width=2.4cm] (face)  at (0,-6.2)   {Face service};
+  \node[svc, text width=2.4cm] (voice) at (3,-6.2)   {Voice service};
+  \node[svc, text width=2.4cm] (ueba)  at (6,-6.2)   {UEBA service};
+  \node[svc, text width=2.4cm] (bands) at (9,-6.2)   {Band service};
+  \node[store] (factdb) at (3,-8.2) {Factor DB\\(sealed templates)};
+  \node[store] (banddb) at (9,-8.2) {Band DB\\(anonymous rows)};
+
+  % arrows
+  \draw[arr] (phone.south) -- node[lbl] {HTTPS, with biometrics\\in an E2E box} (phone.south |- edge.north);
+  \draw[arr] (bank.south)  -- node[lbl] {signed API calls,\\tenant key} (bank.south |- edge.north);
+  \draw[arr] (edge) -- (core);
+  \draw[arr] (core) -- (coredb);
+  \draw[arr] (core.south) -- (face.north);
+  \draw[arr] (core.south) -- (voice.north);
+  \draw[arr] (core.south) -- (ueba.north);
+  \draw[arr] (core.south) -- (bands.north);
+  \node[lbl] at (1.0,-4.95) {signed internal calls};
+  \draw[arr] (face.south)  -- (factdb);
+  \draw[arr] (voice.south) -- (factdb);
+  \draw[arr] (ueba.south)  -- (factdb);
+  \draw[arr] (bands.south) -- (banddb);
+\end{tikzpicture}

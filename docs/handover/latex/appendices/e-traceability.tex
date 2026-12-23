@@ -1,0 +1,33 @@
+\plainsection{Appendix E: Requirements Traceability Matrix}
+
+Each feature, where it is built, which tests cover it, and what counts as done. Test paths are under \file{tests/} unless
+shown otherwise. The acceptance lines were written at the end of the project from the tests and the regression expectations,
+not agreed in advance (3.1.4).
+
+\begin{gridtable}{|P{0.7cm}|P{3.1cm}|P{3.2cm}|P{3.3cm}|P{3.75cm}|}
+\hline
+\head\textbf{ID} & \textbf{Requirement} & \textbf{Built in} & \textbf{Tests} & \textbf{Acceptance}\\ \hline\endhead
+R1 & Choose the checks for each request from its risk & \file{amfa/engine/decide.py}, \file{amfa/engine/risk/} & \file{engine/test_risk_features.py}, \file{test_risk_scenarios.py}, \file{test_persona_regression.py} & Named simulated customers get the expected level (\file{docs/regression-report.md})\\ \hline
+R2 & Keep routine and small payments light & \file{amfa/engine/risk/}, \file{amfa/engine/policy.py} & \file{engine/test_risk_cap.py}, \file{test_low_touch.py}, \file{test_habit.py} & A routine payment to a known payee from a known phone gets no face or voice check\\ \hline
+R3 & Signed approval, bound to amount and payee, used once & \file{amfa/core/proofs.py} & \file{core/test_customer_app.py} & The bank refuses a replayed proof or one for another amount or payee\\ \hline
+R4 & One-time codes by email, text or authenticator & \file{amfa/core/otp.py} & \file{core/test_otp_methods.py} & Each bank's chosen methods are the only ones offered\\ \hline
+R5 & Face check with liveness & \file{amfa/factors/face/} & \file{factors/face/test_pad.py}, \file{test_liveness.py}, \file{test_gesture.py}, \file{test_service.py} & A live face that turns its head passes; a photo or screen is refused\\ \hline
+R6 & Voice check: speech, words, spoofing, speaker & \file{amfa/factors/voice/} & \file{factors/voice/test_*.py} & Own voice accepted on at least 56 of 58 checks; other people, replays and synthetic voices refused (10.6)\\ \hline
+R7 & Typing and touch behaviour & \file{amfa/factors/ueba/} & \file{factors/ueba/test_features.py}, \file{test_service.py}; \file{engine/test_behaviour_input.py} & A phone is scored only against touch templates and a computer only against keyboard ones\\ \hline
+R8 & Check pages inside the bank app & \file{amfa/core/static/}, \file{amfa/core/api_client.py} & \file{core/test_hosted_ui_js.py}, \file{test_hosted_theme.py}, \file{test_guidance.py} & Pages take the bank's name and colour and report each step to the bank app\\ \hline
+R9 & Demo bank: every money or account change approved first & \file{examples/demo_bank/} & \file{core/test_customer_app.py}, \file{test_customer_app_js.py} & No action is carried out without a verified, consumed proof\\ \hline
+R10 & Manual review of held requests & \file{amfa/core/api_admin.py} & \file{core/test_customer_app.py} & A held payment is sent only after a reviewer approves\\ \hline
+R11 & End-to-end encryption of biometric data & \file{amfa/common/e2e.py}, \file{E2E.kt} & \file{core/test_e2e.py}; \file{E2ETest.kt} (Android) & A box cannot be opened for another session, factor or challenge\\ \hline
+R12 & New customers: learn first, then decide & \file{amfa/core/phase.py}, \file{amfa/engine/risk/readiness.py} & \file{core/test_phase.py}, \file{engine/test_readiness.py}, \file{test_learning_plan.py} & A new customer is confirmed with the phone's key until the readiness test passes\\ \hline
+R13 & Payee reputation (mule detection) & \file{amfa/core/payee_reputation.py} & \file{core/test_payee_reputation.py} & A payee reported or paid by many customers at once is flagged for everyone\\ \hline
+R14 & Sign-up questions and peer groups & \file{amfa/core/peers.py}, \file{amfa/engine/risk/declared.py} & \file{core/test_peers.py} & Group figures are kept only for groups of 50 or more\\ \hline
+R15 & Customer's own ``no extra checks'' limit & \file{amfa/core/bypass.py} & \file{engine/test_customer_bypass.py} & Skips only risk-based face and voice checks, never the legal minimum; a raise waits out a cooling-off\\ \hline
+R16 & Customer's own check ladder & \file{amfa/core/ladder.py} & \file{engine/test_customer_ladder.py} & The customer's chosen order and extra checks are used\\ \hline
+R17 & Family helper & \file{amfa/core/helpers.py} & \file{core/test_customer_app.py}, \file{test_hosted_ui_js.py} & Added only after a verified approval and a one-time code; removed at once\\ \hline
+R18 & Band switch & \file{amfa/bands/}, \file{amfa/engine/band_switch.py}, \file{amfa/core/band_gate.py} & \file{core/test_band_*.py}, \file{test_bands_*.py}, \file{engine/test_band_switch.py}, \file{test_collection_bands.py} & Never weaker than the model alone (7,200 situations); a band moves to the model only with two operators\\ \hline
+R19 & New model versions earn each band & \file{amfa/core/band_gate.py}, \file{amfa/engine/risk/scorer.py} & \file{core/test_candidate.py}, \file{test_candidate_bands.py}, \file{test_model_change.py}, \file{test_model_version.py} & A band approved for another version falls back to the rules\\ \hline
+R20 & Anonymous learning records & \file{amfa/core/learning_store.py} & \file{core/test_learning_store.py}, \file{test_learning_store_e2e.py} & Rows hold no customer, amount, payee, device, place or time\\ \hline
+R21 & 90-day data limit & \file{amfa/core/retention.py} & \file{core/test_retention.py} & Transactions and derived data older than 90 days are gone after the hourly purge\\ \hline
+R22 & Bank SDKs & \file{sdk/python/}, \file{amfa/core/static/sdk/amfa.js} & \file{sdk/python/check_sdk.py}; \file{core/test_amfa_sdk_js.py} & A bank can create a customer, start a check and verify the proof with the SDK alone\\ \hline
+R23 & Android app & \file{mfa-android/} & 141 JVM tests in \file{mfa-android/app/src/test/}; \file{AppUiTest.kt} & Same journeys as the web bank, with the phone's own key\\ \hline
+\end{gridtable}

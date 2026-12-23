@@ -1,0 +1,5257 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Adaptive MFA",
+  "description": "Adaptive, risk-based multi-factor authentication for transaction authorisation. See docs/INTEGRATION.md.",
+  "version": "1.0.0"
+ },
+ "paths": {
+  "/v1/users": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Create User",
+    "operationId": "create_user_v1_users_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateUser"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Find User",
+    "operationId": "find_user_v1_users_get",
+    "parameters": [
+     {
+      "name": "externalRef",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+       "title": "Externalref"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Get User",
+    "operationId": "get_user_v1_users__user_id__get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Patch User",
+    "operationId": "patch_user_v1_users__user_id__patch",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PatchUser"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Erase User",
+    "operationId": "erase_user_v1_users__user_id__delete",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/payees/reputation": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Payee Reputation View",
+    "description": "What the bank's other customers tell us about a payee: how many have paid it lately, how old it is, whether it has been reported,\nand whether that makes it a mule suspect (see amfa/core/payee_reputation.py). For reviewers; the customer is never shown this.",
+    "operationId": "payee_reputation_view_v1_payees_reputation_get",
+    "parameters": [
+     {
+      "name": "payeeRef",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+       "title": "Payeeref"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/profile": {
+   "put": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Put Profile",
+    "description": "The customer's answers to the sign-up questions (see amfa/core/peers.py). They only give the model something to compare with until\nthe customer's own history is long enough; they never lower a check.",
+    "operationId": "put_profile_v1_users__user_id__profile_put",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetProfile"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Get Profile",
+    "operationId": "get_profile_v1_users__user_id__profile_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Delete Profile",
+    "description": "The customer takes their answers back.",
+    "operationId": "delete_profile_v1_users__user_id__profile_delete",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/phase": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Get Phase",
+    "description": "Is the model still learning this customer? While it is, the customer confirms payments with the phone's fingerprint or screen\nlock and `progress` says what is left, in payments, for a progress bar. See amfa/core/phase.py.",
+    "operationId": "get_phase_v1_users__user_id__phase_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/bypass-limit": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Get Bypass",
+    "operationId": "get_bypass_v1_users__user_id__bypass_limit_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Put Bypass",
+    "description": "The customer's own \"no extra checks up to X\". Only against a verified CHANGE_LIMIT transaction for the same amount;\na raise starts after the bank's cooling-off. See amfa/core/bypass.py.",
+    "operationId": "put_bypass_v1_users__user_id__bypass_limit_put",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetBypass"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Delete Bypass",
+    "operationId": "delete_bypass_v1_users__user_id__bypass_limit_delete",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/check-ladder": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Get Ladder",
+    "operationId": "get_ladder_v1_users__user_id__check_ladder_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Put Ladder",
+    "description": "The customer's own extra checks per risk band, their order, and face or voice. Adding is immediate; removing a check needs\na verified PROFILE_CHANGE transaction and waits out the bank's cooling-off. See amfa/core/ladder.py.",
+    "operationId": "put_ladder_v1_users__user_id__check_ladder_put",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetLadder"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/helpers": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Get Helpers",
+    "operationId": "get_helpers_v1_users__user_id__helpers_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Add Helper",
+    "description": "Start letting a family member's phone help (optional). Only against a verified CHANGE_LIMIT transaction for payee HELPER;\nreturns a single-use code to show on the customer's own phone. See amfa/core/helpers.py.",
+    "operationId": "add_helper_v1_users__user_id__helpers_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteHelper"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/helpers/redeem": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Redeem Helper",
+    "operationId": "redeem_helper_v1_users__user_id__helpers_redeem_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RedeemHelper"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/helpers/{helper_id}": {
+   "delete": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Delete Helper",
+    "operationId": "delete_helper_v1_users__user_id__helpers__helper_id__delete",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     },
+     {
+      "name": "helper_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Helper Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/enrollment-links": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Enrollment Link",
+    "operationId": "enrollment_link_v1_users__user_id__enrollment_links_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnrollLink"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/users/{user_id}/devices": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Register Bank Device",
+    "operationId": "register_bank_device_v1_users__user_id__devices_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BankDevice"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/transactions": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Initiate",
+    "operationId": "initiate_v1_transactions_post",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9._:-]{8,64}$",
+       "title": "Idempotency-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InitiateTxn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/transactions/{txn_id}": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Get Txn",
+    "operationId": "get_txn_v1_transactions__txn_id__get",
+    "parameters": [
+     {
+      "name": "txn_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Txn Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/transactions/{txn_id}/proof": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Fetch Proof",
+    "operationId": "fetch_proof_v1_transactions__txn_id__proof_post",
+    "parameters": [
+     {
+      "name": "txn_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Txn Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/transactions/{txn_id}/cancel": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Cancel",
+    "operationId": "cancel_v1_transactions__txn_id__cancel_post",
+    "parameters": [
+     {
+      "name": "txn_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Txn Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/transactions/{txn_id}/feedback": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Feedback",
+    "description": "The bank reports what a transaction turned out to be (\"this wasn't me\", a chargeback, its own\ninvestigation). Stored as a training label; a fraud report also raises a security event.",
+    "operationId": "feedback_v1_transactions__txn_id__feedback_post",
+    "parameters": [
+     {
+      "name": "txn_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Txn Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Feedback"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/proofs/verify": {
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Verify Proof",
+    "operationId": "verify_proof_v1_proofs_verify_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VerifyProof"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/policy": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Get Policy",
+    "operationId": "get_policy_v1_policy_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Put Policy",
+    "operationId": "put_policy_v1_policy_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PutPolicy"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/webhooks": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "List Webhooks",
+    "operationId": "list_webhooks_v1_webhooks_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "New Webhook",
+    "operationId": "new_webhook_v1_webhooks_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewWebhook"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/webhooks/{hook_id}": {
+   "delete": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Delete Webhook",
+    "operationId": "delete_webhook_v1_webhooks__hook_id__delete",
+    "parameters": [
+     {
+      "name": "hook_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Hook Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/decisions": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Decisions",
+    "operationId": "decisions_v1_decisions_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "transactionId",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Transactionid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/security-events": {
+   "get": {
+    "tags": [
+     "tenant"
+    ],
+    "summary": "Security Events",
+    "operationId": "security_events_v1_security_events_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/e2e-key": {
+   "get": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "E2E Key",
+    "description": "The public key a phone encrypts pictures, recordings and typing to. No sign-in is needed to read a public key.",
+    "operationId": "e2e_key_c_v1_e2e_key_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment": {
+   "get": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Enrollment State",
+    "operationId": "enrollment_state_c_v1_enrollment_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment/consent": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Consent",
+    "operationId": "consent_c_v1_enrollment_consent_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Consent"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment/totp/start": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Totp Start",
+    "operationId": "totp_start_c_v1_enrollment_totp_start_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment/totp/confirm": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Totp Confirm",
+    "operationId": "totp_confirm_c_v1_enrollment_totp_confirm_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Code"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment/face": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Enroll Face",
+    "operationId": "enroll_face_c_v1_enrollment_face_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Raw"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment/voice": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Enroll Voice",
+    "operationId": "enroll_voice_c_v1_enrollment_voice_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Raw"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment/behaviour": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Enroll Behaviour",
+    "operationId": "enroll_behaviour_c_v1_enrollment_behaviour_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Raw"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment/device": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Enroll Device",
+    "operationId": "enroll_device_c_v1_enrollment_device_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceKey"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/enrollment/complete": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Enrollment Complete",
+    "operationId": "enrollment_complete_c_v1_enrollment_complete_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/session": {
+   "get": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Session State",
+    "operationId": "session_state_c_v1_session_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/session/otp/resend": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Resend Code",
+    "operationId": "resend_code_c_v1_session_otp_resend_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/session/device": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Session Device",
+    "operationId": "session_device_c_v1_session_device_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceProof"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/session/device-key": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Session Device Key",
+    "description": "A device adds its own key at the end of an approval it has just passed.\n\nOne keyed device per customer, unless the bank issues a replacement link, left every other device\non its ID alone, and a lost or replaced first device left the customer with no way to key another.\nHere a device may add its key only when: the approval it started is VERIFIED; that approval passed a\nface or voice check (the same bar as verifying a new phone); it finished in the last few minutes; the\nrequest comes from the device the transaction named; the device holds no other key; and the customer\nhas fewer than MAX_KEYED_DEVICES keyed devices. Enrolment links still cannot add a second key.",
+    "operationId": "session_device_key_c_v1_session_device_key_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionDeviceKey"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/c/v1/session/factors/{factor}": {
+   "post": {
+    "tags": [
+     "customer"
+    ],
+    "summary": "Submit Factor",
+    "operationId": "submit_factor_c_v1_session_factors__factor__post",
+    "parameters": [
+     {
+      "name": "factor",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "OTP",
+        "DEVICE",
+        "FACE",
+        "VOICE",
+        "UEBA"
+       ],
+       "type": "string",
+       "title": "Factor"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FactorSubmission"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/login": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Login",
+    "operationId": "login_admin_api_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Login"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/login/totp": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Login Totp",
+    "operationId": "login_totp_admin_api_login_totp_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TotpCode"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/logout": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Logout",
+    "operationId": "logout_admin_api_logout_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/me": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Me",
+    "operationId": "me_admin_api_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/overview": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Overview",
+    "operationId": "overview_admin_api_overview_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-gates": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Gates",
+    "description": "Where each amount band stands on its way from the rules to the model: counts and rates only, small figures hidden.",
+    "operationId": "band_gates_admin_api_band_gates_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-gates/{band}/request-model": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Request Model",
+    "description": "First of two people: ask for an ELIGIBLE band to be decided by the model.",
+    "operationId": "band_request_model_admin_api_band_gates__band__request_model_post",
+    "parameters": [
+     {
+      "name": "band",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Band"
+      }
+     },
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-gates/policy-request": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Request Policy",
+    "description": "First of two people: a change that relaxes the band switch (off, less evidence, more rows a day).",
+    "operationId": "band_request_policy_admin_api_band_gates_policy_request_post",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CollectionChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-edges": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Edges",
+    "description": "The bank's four bands as they split now, what it may choose (the Rs 2,000 floor, the platform's ceiling for the top band),\nand any edge change waiting for a second operator.",
+    "operationId": "band_edges_admin_api_band_edges_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-edges/preview": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Edges Preview",
+    "description": "What moving the edges would do, per band, before anyone asks for it. Changes nothing.",
+    "operationId": "band_edges_preview_admin_api_band_edges_preview_post",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EdgesChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-edges/request": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Edges Request",
+    "description": "First of two people: ask for the bank's band edges to change. A second, different operator approves it through\n/band-gates/requests/{id}/approve, which sorts the stored rows to the new edges and settles the bands.",
+    "operationId": "band_edges_request_admin_api_band_edges_request_post",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EdgesChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-gates/requests": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Requests",
+    "operationId": "band_requests_admin_api_band_gates_requests_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-gates/requests/{request_id}/approve": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Approve",
+    "description": "Second of two people. Must be a different operator, allowed for the request's bank.",
+    "operationId": "band_approve_admin_api_band_gates_requests__request_id__approve_post",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-gates/{band}/request-candidate": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Request Candidate",
+    "description": "First of two people: trust the candidate model in this band once it is promoted. It must have earned the band.",
+    "operationId": "band_request_candidate_admin_api_band_gates__band__request_candidate_post",
+    "parameters": [
+     {
+      "name": "band",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Band"
+      }
+     },
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/risk/candidate": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Risk Candidate",
+    "description": "The platform's candidate model and what promoting it would do to every bank's bands.",
+    "operationId": "risk_candidate_admin_api_risk_candidate_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/risk/candidate/promote": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Risk Promote",
+    "description": "A platform operator makes the candidate the deciding model. It only keeps or tightens the band switch: approved bands move\nto it, any other band on the old model goes back to the rules (and needs confirmDrops).",
+    "operationId": "risk_promote_admin_api_risk_candidate_promote_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Promote"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/band-gates/{band}/revert": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Band Revert",
+    "description": "One person: send a band back to the rules at once. Only ever adds safety.",
+    "operationId": "band_revert_admin_api_band_gates__band__revert_post",
+    "parameters": [
+     {
+      "name": "band",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Band"
+      }
+     },
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/decisions": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Admin Decisions",
+    "operationId": "admin_decisions_admin_api_decisions_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "transactionId",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Transactionid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/transactions": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Admin Transactions",
+    "operationId": "admin_transactions_admin_api_transactions_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/events": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Admin Events",
+    "operationId": "admin_events_admin_api_events_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/reviews": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Reviews",
+    "operationId": "reviews_admin_api_reviews_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^(OPEN|APPROVED|REJECTED)$",
+       "default": "OPEN",
+       "title": "Status"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/reviews/{case_id}/decide": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Decide Review",
+    "operationId": "decide_review_admin_api_reviews__case_id__decide_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewDecision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/customers": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Find Customer",
+    "operationId": "find_customer_admin_api_customers_get",
+    "parameters": [
+     {
+      "name": "externalRef",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 64,
+       "title": "Externalref"
+      }
+     },
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/customers/{customer_id}": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Customer Action",
+    "operationId": "customer_action_admin_api_customers__customer_id__post",
+    "parameters": [
+     {
+      "name": "customer_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Customer Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerAction"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/policy": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Admin Policy",
+    "operationId": "admin_policy_admin_api_policy_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Admin Put Policy",
+    "operationId": "admin_put_policy_admin_api_policy_put",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdminPolicy"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/prompt-preview": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Prompt Preview",
+    "operationId": "prompt_preview_admin_api_prompt_preview_post",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PromptPreview"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/keys": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "List Keys",
+    "operationId": "list_keys_admin_api_keys_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "New Key",
+    "operationId": "new_key_admin_api_keys_post",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewKey"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/keys/{key_id}": {
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Revoke Key",
+    "operationId": "revoke_key_admin_api_keys__key_id__delete",
+    "parameters": [
+     {
+      "name": "key_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Key Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/webhooks": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Admin Webhook",
+    "operationId": "admin_webhook_admin_api_webhooks_post",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdminWebhook"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Admin Webhooks",
+    "operationId": "admin_webhooks_admin_api_webhooks_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/webhooks/{hook_id}": {
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Admin Disable Webhook",
+    "operationId": "admin_disable_webhook_admin_api_webhooks__hook_id__delete",
+    "parameters": [
+     {
+      "name": "hook_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Hook Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/audit": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Audit Log",
+    "operationId": "audit_log_admin_api_audit_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/audit/verify": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Audit Verify",
+    "operationId": "audit_verify_admin_api_audit_verify_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/tenants": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "New Tenant",
+    "operationId": "new_tenant_admin_api_tenants_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewTenant"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/operators": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "List Operators",
+    "operationId": "list_operators_admin_api_operators_get",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "New Operator",
+    "operationId": "new_operator_admin_api_operators_post",
+    "parameters": [
+     {
+      "name": "tenant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewOperator"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/api/operators/{operator_id}": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Operator Action",
+    "operationId": "operator_action_admin_api_operators__operator_id__post",
+    "parameters": [
+     {
+      "name": "operator_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Operator Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OperatorAction"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AccountEvents": {
+    "properties": {
+     "simChangedAt": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 946684800.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Simchangedat"
+     },
+     "contactChangedAt": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 946684800.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contactchangedat"
+     },
+     "passwordResetAt": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 946684800.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Passwordresetat"
+     },
+     "payeeRiskFlag": {
+      "type": "boolean",
+      "title": "Payeeriskflag",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "AccountEvents"
+   },
+   "AdminPolicy": {
+    "properties": {
+     "expectedVersion": {
+      "type": "integer",
+      "title": "Expectedversion"
+     },
+     "policy": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Policy"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "expectedVersion",
+     "policy"
+    ],
+    "title": "AdminPolicy"
+   },
+   "AdminWebhook": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "maxLength": 512,
+      "title": "Url"
+     },
+     "events": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Events"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "url",
+     "events"
+    ],
+    "title": "AdminWebhook"
+   },
+   "Attestation": {
+    "properties": {
+     "platform": {
+      "type": "string",
+      "enum": [
+       "ios",
+       "android"
+      ],
+      "title": "Platform"
+     },
+     "keyId": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keyid"
+     },
+     "object": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 16000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Object"
+     },
+     "integrityToken": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 16000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Integritytoken"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "platform"
+    ],
+    "title": "Attestation"
+   },
+   "Band": {
+    "type": "string",
+    "enum": [
+     "LOW",
+     "MEDIUM",
+     "HIGH"
+    ],
+    "title": "Band"
+   },
+   "BankDevice": {
+    "properties": {
+     "deviceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Deviceid"
+     },
+     "firstSeenAt": {
+      "type": "number",
+      "exclusiveMinimum": 946684800.0,
+      "title": "Firstseenat"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "deviceId",
+     "firstSeenAt"
+    ],
+    "title": "BankDevice"
+   },
+   "CapabilityInfo": {
+    "properties": {
+     "camera": {
+      "type": "boolean",
+      "title": "Camera",
+      "default": true
+     },
+     "microphone": {
+      "type": "boolean",
+      "title": "Microphone",
+      "default": true
+     },
+     "pointer": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pointer"
+     },
+     "touch": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Touch"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "CapabilityInfo"
+   },
+   "Code": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^\\d{6}$",
+      "title": "Code"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "title": "Code"
+   },
+   "CollectionChange": {
+    "properties": {
+     "collection": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Collection"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "collection"
+    ],
+    "title": "CollectionChange"
+   },
+   "Consent": {
+    "properties": {
+     "accepted": {
+      "type": "boolean",
+      "const": true,
+      "title": "Accepted"
+     },
+     "version": {
+      "type": "string",
+      "maxLength": 32,
+      "title": "Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "accepted",
+     "version"
+    ],
+    "title": "Consent"
+   },
+   "Contact": {
+    "properties": {
+     "channel": {
+      "type": "string",
+      "enum": [
+       "sms",
+       "email"
+      ],
+      "title": "Channel"
+     },
+     "to": {
+      "type": "string",
+      "maxLength": 254,
+      "minLength": 5,
+      "pattern": "^[A-Za-z0-9+@._-]+$",
+      "title": "To"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "channel",
+     "to"
+    ],
+    "title": "Contact"
+   },
+   "CreateUser": {
+    "properties": {
+     "externalRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+      "title": "Externalref"
+     },
+     "segment": {
+      "$ref": "#/components/schemas/Segment",
+      "default": "STANDARD"
+     },
+     "contact": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Contact"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "externalRef"
+    ],
+    "title": "CreateUser"
+   },
+   "CustomerAction": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "unlock",
+       "suspend",
+       "segment"
+      ],
+      "title": "Action"
+     },
+     "segment": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Segment"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 10,
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "action",
+     "note"
+    ],
+    "title": "CustomerAction"
+   },
+   "DeviceInfo": {
+    "properties": {
+     "deviceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Deviceid"
+     },
+     "ip": {
+      "type": "string",
+      "maxLength": 45,
+      "title": "Ip"
+     },
+     "firstSeenAt": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 946684800.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Firstseenat"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "deviceId",
+     "ip"
+    ],
+    "title": "DeviceInfo"
+   },
+   "DeviceKey": {
+    "properties": {
+     "deviceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 16,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Deviceid"
+     },
+     "publicJwk": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publicjwk"
+     },
+     "attestation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Attestation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "deviceId"
+    ],
+    "title": "DeviceKey"
+   },
+   "DeviceProof": {
+    "properties": {
+     "deviceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 16,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Deviceid"
+     },
+     "signature": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signature"
+     },
+     "assertion": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 8000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assertion"
+     },
+     "integrityToken": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 16000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Integritytoken"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "deviceId"
+    ],
+    "title": "DeviceProof"
+   },
+   "EdgesChange": {
+    "properties": {
+     "edgesMinor": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Edgesminor"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "edgesMinor"
+    ],
+    "title": "EdgesChange"
+   },
+   "EnrollLink": {
+    "properties": {
+     "factors": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "OTP",
+        "FACE",
+        "VOICE",
+        "UEBA"
+       ]
+      },
+      "type": "array",
+      "title": "Factors"
+     },
+     "ttlSeconds": {
+      "type": "integer",
+      "maximum": 86400.0,
+      "minimum": 300.0,
+      "title": "Ttlseconds",
+      "default": 3600
+     },
+     "replace": {
+      "type": "boolean",
+      "title": "Replace",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "EnrollLink"
+   },
+   "FactorSubmission": {
+    "properties": {
+     "challengeId": {
+      "type": "string",
+      "pattern": "^ch_[a-f0-9]{20}$",
+      "title": "Challengeid"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "challengeId",
+     "payload"
+    ],
+    "title": "FactorSubmission"
+   },
+   "Feedback": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "enum": [
+       "FRAUD",
+       "GENUINE",
+       "DISPUTED"
+      ],
+      "title": "Label"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "customer_report",
+       "chargeback",
+       "bank_ops"
+      ],
+      "title": "Source",
+      "default": "customer_report"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 280,
+        "pattern": "^[^\\x00-\\x1f]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "label"
+    ],
+    "title": "Feedback"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "InitiateTxn": {
+    "properties": {
+     "userId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+      "title": "Userid"
+     },
+     "externalId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+      "title": "Externalid"
+     },
+     "type": {
+      "$ref": "#/components/schemas/TxnType",
+      "default": "TRANSFER"
+     },
+     "amountMinor": {
+      "type": "integer",
+      "maximum": 1000000000000000.0,
+      "minimum": 0.0,
+      "title": "Amountminor"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "payee": {
+      "$ref": "#/components/schemas/Payee"
+     },
+     "remarks": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 280
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remarks"
+     },
+     "channel": {
+      "type": "string",
+      "enum": [
+       "MOBILE",
+       "WEB",
+       "BRANCH",
+       "API"
+      ],
+      "title": "Channel",
+      "default": "MOBILE"
+     },
+     "device": {
+      "$ref": "#/components/schemas/DeviceInfo"
+     },
+     "capability": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CapabilityInfo"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "session": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SessionInfo"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "accountEvents": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AccountEvents"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "userId",
+     "externalId",
+     "amountMinor",
+     "currency",
+     "payee",
+     "device"
+    ],
+    "title": "InitiateTxn"
+   },
+   "InviteHelper": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 24,
+      "pattern": "^[\\w .,'&()-]*$",
+      "title": "Label",
+      "default": "Family"
+     },
+     "transactionId": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Transactionid"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "transactionId"
+    ],
+    "title": "InviteHelper"
+   },
+   "Login": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 254,
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Password"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "Login"
+   },
+   "NewKey": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 3,
+      "pattern": "^[\\w .-]+$",
+      "title": "Name"
+     },
+     "scopes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Scopes"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "NewKey"
+   },
+   "NewOperator": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 254,
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+      "title": "Email"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "tenant_admin",
+       "compliance",
+       "analyst",
+       "auditor"
+      ],
+      "title": "Role"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 256,
+      "minLength": 14,
+      "title": "Password"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "email",
+     "role",
+     "password"
+    ],
+    "title": "NewOperator"
+   },
+   "NewTenant": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 2,
+      "title": "Name"
+     },
+     "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{2,48}$",
+      "title": "Slug"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "slug"
+    ],
+    "title": "NewTenant"
+   },
+   "NewWebhook": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "maxLength": 512,
+      "title": "Url"
+     },
+     "events": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 9,
+      "minItems": 1,
+      "title": "Events"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "url",
+     "events"
+    ],
+    "title": "NewWebhook"
+   },
+   "OperatorAction": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "disable",
+       "enable",
+       "unlock",
+       "reset_totp"
+      ],
+      "title": "Action"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "action"
+    ],
+    "title": "OperatorAction"
+   },
+   "PatchUser": {
+    "properties": {
+     "segment": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Segment"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "contact": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Contact"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "ACTIVE",
+         "SUSPENDED"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PatchUser"
+   },
+   "Payee": {
+    "properties": {
+     "ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+      "title": "Ref"
+     },
+     "createdAt": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 946684800.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Createdat"
+     },
+     "display": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40,
+        "pattern": "^[\\w .,'&()\u2022*-]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 140
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "ref"
+    ],
+    "title": "Payee"
+   },
+   "Promote": {
+    "properties": {
+     "confirmDrops": {
+      "type": "boolean",
+      "title": "Confirmdrops",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "Promote"
+   },
+   "PromptPreview": {
+    "properties": {
+     "amountBand": {
+      "$ref": "#/components/schemas/Band",
+      "default": "HIGH"
+     },
+     "type": {
+      "$ref": "#/components/schemas/TxnType",
+      "default": "TRANSFER"
+     },
+     "isNewBeneficiary": {
+      "type": "boolean",
+      "title": "Isnewbeneficiary",
+      "default": true
+     },
+     "deviceKnown": {
+      "type": "boolean",
+      "title": "Deviceknown",
+      "default": false
+     },
+     "locationKnown": {
+      "type": "boolean",
+      "title": "Locationknown",
+      "default": true
+     },
+     "hourUnusual": {
+      "type": "boolean",
+      "title": "Hourunusual",
+      "default": false
+     },
+     "behaviouralBand": {
+      "$ref": "#/components/schemas/Band",
+      "default": "LOW"
+     },
+     "segment": {
+      "$ref": "#/components/schemas/Segment",
+      "default": "STANDARD"
+     },
+     "payeeName": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 140
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payeename"
+     },
+     "remarks": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 280
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remarks"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PromptPreview"
+   },
+   "PutPolicy": {
+    "properties": {
+     "expectedVersion": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expectedversion"
+     },
+     "policy": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Policy"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "policy"
+    ],
+    "title": "PutPolicy"
+   },
+   "RedeemHelper": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^\\d{8}$",
+      "title": "Code"
+     },
+     "deviceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Deviceid"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "deviceId"
+    ],
+    "title": "RedeemHelper"
+   },
+   "ReviewDecision": {
+    "properties": {
+     "approve": {
+      "type": "boolean",
+      "title": "Approve"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "approve",
+     "note"
+    ],
+    "title": "ReviewDecision"
+   },
+   "Segment": {
+    "type": "string",
+    "enum": [
+     "STANDARD",
+     "PREMIUM",
+     "SENIOR",
+     "CORPORATE",
+     "NEW_TO_BANK",
+     "WATCHLIST"
+    ],
+    "title": "Segment"
+   },
+   "SessionDeviceKey": {
+    "properties": {
+     "deviceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 16,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Deviceid"
+     },
+     "publicJwk": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publicjwk"
+     },
+     "attestation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Attestation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "deviceId"
+    ],
+    "title": "SessionDeviceKey"
+   },
+   "SessionInfo": {
+    "properties": {
+     "start": {
+      "type": "number",
+      "title": "Start"
+     },
+     "end": {
+      "type": "number",
+      "title": "End"
+     },
+     "actions": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array",
+      "maxItems": 2000,
+      "title": "Actions"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "SessionInfo"
+   },
+   "SetBypass": {
+    "properties": {
+     "amountMinor": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Amountminor"
+     },
+     "transactionId": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Transactionid"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "amountMinor",
+     "transactionId"
+    ],
+    "title": "SetBypass"
+   },
+   "SetLadder": {
+    "properties": {
+     "extras": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "propertyNames": {
+       "enum": [
+        "LOW",
+        "MEDIUM",
+        "HIGH"
+       ]
+      },
+      "type": "object",
+      "title": "Extras"
+     },
+     "order": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 5,
+      "title": "Order"
+     },
+     "preferBiometric": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "FACE",
+         "VOICE"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Preferbiometric"
+     },
+     "transactionId": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transactionid"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "SetLadder"
+   },
+   "SetProfile": {
+    "properties": {
+     "monthBand": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 4.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthband"
+     },
+     "typicalBand": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 4.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Typicalband"
+     },
+     "regularPayees": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 3,
+      "title": "Regularpayees"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "SetProfile",
+    "description": "What the customer chose to tell us at sign-up. Every part is optional. [regularPayees] are payee refs the bank has checked against\nthe account holder's name; AMFA keeps only their hashes."
+   },
+   "TotpCode": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^\\d{6}$",
+      "title": "Code"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "title": "TotpCode"
+   },
+   "TxnType": {
+    "type": "string",
+    "enum": [
+     "TRANSFER",
+     "PAYMENT",
+     "CARD_NOT_PRESENT",
+     "ADD_BENEFICIARY",
+     "CHANGE_LIMIT",
+     "PROFILE_CHANGE",
+     "DEVICE_BINDING"
+    ],
+    "title": "TxnType"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "VerifyProof": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "maxLength": 4096,
+      "title": "Token"
+     },
+     "userExternalRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+      "title": "Userexternalref"
+     },
+     "externalTransactionId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+      "title": "Externaltransactionid"
+     },
+     "amountMinor": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Amountminor"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "payeeRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+      "title": "Payeeref"
+     },
+     "type": {
+      "$ref": "#/components/schemas/TxnType",
+      "default": "TRANSFER"
+     },
+     "consume": {
+      "type": "boolean",
+      "title": "Consume",
+      "default": true
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "token",
+     "userExternalRef",
+     "externalTransactionId",
+     "amountMinor",
+     "currency",
+     "payeeRef"
+    ],
+    "title": "VerifyProof"
+   }
+  }
+ }
+}
