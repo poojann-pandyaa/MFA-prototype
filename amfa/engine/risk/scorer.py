@@ -16,6 +16,7 @@ import numpy as np
 
 from amfa import config
 
+from . import model_check
 from .features import FEATURES, HISTORY_DAYS, vector
 from .threat import habit_level, level
 
@@ -75,7 +76,14 @@ class RiskModel:
         self.habit_cutoffs = self.card.get("habit", {}).get("cutoffs")
         cal = json.loads((path / "calibration.json").read_text())
         self.iso_x, self.iso_y = np.array(cal["x"]), np.array(cal["y"])
-        self.boosters = [lgb.Booster(model_file=str(path / n)) for n in self.card["boosters"]]
+        self.boosters = []
+        for n in self.card["boosters"]:
+            text = (path / n).read_text(encoding="utf-8")
+            try:
+                model_check.check(text)
+            except model_check.BadModel as e:
+                raise RiskModelError(f"{n} is not a well-formed model: {e}") from e
+            self.boosters.append(lgb.Booster(model_str=text))
 
     def raw(self, X: np.ndarray) -> np.ndarray:
         return np.mean([b.predict(X) for b in self.boosters], axis=0)

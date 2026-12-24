@@ -1,9 +1,10 @@
 """Drive a running demo stack the way the apps do, and check the whole path: every seeded customer, then several brand-new customers who
 answer the sign-up questions differently, enrol a phone key, learn, and pay. Exits non-zero if anything is wrong.
 
-    BANK=http://127.0.0.1:18050 python scripts/smoke_demo.py        (start the stack first; the learning phase should be on: seed_demo.py --learning)
+    BANK=http://127.0.0.1:18050 DEMO_PASSWORD=... python scripts/smoke_demo.py        (start the stack first; the learning phase should be on: seed_demo.py --learning)
 """
 import os
+import secrets
 import sys
 import time
 import uuid
@@ -19,6 +20,11 @@ from amfa.common import crypto
 BANK = os.environ.get("BANK", "http://127.0.0.1:18050")
 # SMOKE_NEW_ONLY=1: skip the seeded customers (a stack seeded with other accounts or passwords, like the VM's testing stack).
 NEW_ONLY = os.environ.get("SMOKE_NEW_ONLY") == "1"
+# The seeded customers' password, as given to (or printed by) seed_demo.py. New customers get a random one for this run.
+SEEDED_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
+if not (SEEDED_PASSWORD or NEW_ONLY or "--one" in sys.argv):
+    sys.exit("set DEMO_PASSWORD to the seeded customers' password, or SMOKE_NEW_ONLY=1 to skip them")
+NEW_PASSWORD = secrets.token_urlsafe(16)
 # SMOKE_CA: the CA that signed the stack's certificate (Caddy's self-signed root), so https is still verified.
 VERIFY = os.environ.get("SMOKE_CA") or True
 
@@ -47,7 +53,7 @@ class Phone:
         self.c, self.user, self.device = Paced(base_url=BANK, timeout=60), user, device
         self.key = ec.generate_private_key(ec.SECP256R1())
 
-    def login(self, password="DemoPass#2026"):
+    def login(self, password=NEW_PASSWORD):
         r = self.c.post("/api/login", json={"username": self.user, "password": password})
         if r.status_code < 300 and "set-cookie" in r.headers:
             self.c.headers["cookie"] = r.headers["set-cookie"].split(";")[0]
@@ -110,7 +116,7 @@ def main():
     print("\nSeeded customers" + (" (skipped: SMOKE_NEW_ONLY=1)" if NEW_ONLY else ""))
     for user, dev, payee in ([] if NEW_ONLY else PERSONAS):
         p = Phone(user, dev)
-        check(p.login().status_code < 300, f"{user}: signs in")
+        check(p.login(SEEDED_PASSWORD).status_code < 300, f"{user}: signs in")
         me = p.me()
         check("learning" in me and "profile" in me and me["balance"] > 0, f"{user}: /api/me has balance, learning and profile ({me['learning']['phase']})")
         if payee:
@@ -124,10 +130,10 @@ def main():
     for i, (name, month, typical) in enumerate(NEW):
         user = f"smoke{uuid.uuid4().hex[:6]}"
         p = Phone(user, f"android_smoke{uuid.uuid4().hex[:10]}")
-        r = p.c.post("/api/register", json={"username": user, "name": "Smoke Test", "password": "long-password-1", "phone": "+919812345678",
+        r = p.c.post("/api/register", json={"username": user, "name": "Smoke Test", "password": NEW_PASSWORD, "phone": "+919812345678",
                                             "email": f"{user}@example.com", "deviceId": p.device})
         check(r.status_code == 201, f"{name}: opens an account")
-        p.login("long-password-1")
+        p.login()
         check(p.enrol_key(), f"{name}: hands AMFA the phone's key")
         pr = p.c.post("/api/profile", json={"monthBand": month, "typicalBand": typical})
         check(pr.status_code == 200 and pr.json()["declared"] == (month is not None or typical is not None), f"{name}: sign-up answers kept as given")
@@ -161,9 +167,9 @@ def one_payment():
     print("\nOne Rs100 payment")
     user = f"ci{uuid.uuid4().hex[:8]}"
     p = Phone(user, f"android_ci{uuid.uuid4().hex[:10]}")
-    r = p.c.post("/api/register", json={"username": user, "name": "CI Check", "password": "long-password-1", "phone": "+919812345678",
+    r = p.c.post("/api/register", json={"username": user, "name": "CI Check", "password": NEW_PASSWORD, "phone": "+919812345678",
                                         "email": f"{user}@example.com", "deviceId": p.device})
-    if check(r.status_code == 201, f"opens an account ({r.status_code})") and check(p.login("long-password-1").status_code < 300, "signs in") \
+    if check(r.status_code == 201, f"opens an account ({r.status_code})") and check(p.login().status_code < 300, "signs in") \
             and check(p.enrol_key(), "hands AMFA the phone's key"):
         before = p.me()["balance"]
         d, status, checks = p.pay("BEN-42", 100)

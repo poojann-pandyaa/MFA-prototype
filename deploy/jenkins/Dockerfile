@@ -31,4 +31,7 @@ ENV CASC_JENKINS_CONFIG=/usr/share/jenkins/casc/casc.yaml \
     JAVA_OPTS="-Djenkins.install.runSetupWizard=false" \
     AMFA_APP_DIR=/home/iiitb/adaptive-mfa
 
+# the same check as docker-compose.jenkins.yml, for a container started without compose
+HEALTHCHECK --interval=30s --timeout=5s --retries=5 --start-period=120s CMD curl -fsS -o /dev/null http://localhost:8080/login || exit 1
+
 USER jenkins

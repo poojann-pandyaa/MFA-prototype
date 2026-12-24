@@ -35,4 +35,6 @@ COPY --chown=ci:ci scripts ./scripts
 COPY --chown=ci:ci tests ./tests
 COPY --chown=ci:ci models/face ./models/face
 USER ci
+# runs the tests once and exits: there is no service to check
+HEALTHCHECK NONE
 CMD ["python", "-m", "pytest"]

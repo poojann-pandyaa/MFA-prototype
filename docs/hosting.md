@@ -35,7 +35,7 @@ pieces: `deploy/vm-deploy.sh` (secrets, Caddy HTTPS, Postgres, all services), `d
 
 * **Faces and voices.** Anyone who sets up a face or voice check sends a biometric to this machine. Say so, keep a way to delete
   it (the bank already offers deletion), and do not leave a public demo up longer than needed.
-* **Shared accounts.** The seeded customers (asha, rohan, ...) share the password `DemoPass#2026` and anyone can sign in as them.
+* **Shared accounts.** The seeded customers (asha, rohan, ...) share one password (`DEMO_PASSWORD`, or the random one the seed script prints): anyone who has it can sign in as them.
 * **No abuse protection beyond rate limits.** Sign-up is open; a quick tunnel has no firewall or bot filter.
 * **Admin console.** `/admin` is reachable at the AMFA link; its password is random and in `data/`, not here. Do not share the AMFA link.
 * **Demo tools.** With `BANK_DEMO_TOOLS=1` (the default) the bank shows one-time codes and offers staging buttons. A real bank must set it to 0.

@@ -14,13 +14,14 @@ payments waiting for two reviewers, a rejected scam, an approved one, a reported
 With --presentation it seeds only five (asha, kiran, nisha, pooja, vikram) for a short live demo: a past and a day of console data, but no
 typing template, so the presenter enrols their own face, voice and typing from the app (the first sign-in lands on the setup screen).
 
-Every persona signs in with the password below (or --password / DEMO_PASSWORD). Development only.
+Every persona signs in with --password or DEMO_PASSWORD; without one a random password is made and printed at the end. Development only.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import secrets
 import random
 import sys
 import time
@@ -39,8 +40,6 @@ from amfa.core.context_builder import device_key, payee_key  # noqa: E402
 from amfa.demo import activity, personas as P  # noqa: E402
 from amfa.demo.synth import tempo_of, trace, typing_samples  # noqa: E402
 
-PASSWORD = "DemoPass#2026"
-
 
 def main() -> int:
     ap = argparse.ArgumentParser()
@@ -52,7 +51,8 @@ def main() -> int:
     ap.add_argument("--showcase", action="store_true", help="also add the showcase customers and a day of decisions, held payments and reviews for the admin console")
     ap.add_argument("--bare", action="store_true", help="no typing template or authenticator for these customers: you enrol your own (implied by --presentation)")
     ap.add_argument("--presentation", action="store_true", help="only asha, kiran, nisha, pooja and vikram, with the console data, and no typing template: you enrol your own")
-    ap.add_argument("--password", default=os.getenv("DEMO_PASSWORD") or PASSWORD, help="the customers' password (default: DEMO_PASSWORD, else the one in this file)")
+    ap.add_argument("--password", default=os.getenv("DEMO_PASSWORD") or "Demo-" + secrets.token_urlsafe(9),
+                    help="the customers' password (default: DEMO_PASSWORD, else a random one, printed at the end)")
     ap.add_argument("--device", action="append", help="make these the customers' own phones (the app's Settings shows its device id); repeatable")
     a = ap.parse_args()
     homes = tuple(a.home_ip or ["127.0.0.1"])
