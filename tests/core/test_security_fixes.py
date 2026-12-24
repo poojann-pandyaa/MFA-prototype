@@ -52,3 +52,15 @@ def test_model_downloader_opens_only_https(tmp_path):
 @pytest.mark.parametrize("path", ["deploy/ci/Dockerfile.test", "deploy/jenkins/Dockerfile"])
 def test_build_images_say_how_they_are_checked(path):
     assert re.search(r"^HEALTHCHECK ", (ROOT / path).read_text(encoding="utf-8"), re.M)
+
+
+@pytest.mark.skipif(not (ROOT / "deploy").is_dir(), reason="the CI image has no deploy/ folder")
+def test_a_deployment_keeps_the_voice_checks_on():
+    """SEC-14: the deployment files used to turn the spoken-words check down and set the previous model's threshold."""
+    files = {n: (ROOT / "deploy" / n).read_text(encoding="utf-8") for n in ("docker-compose.yml", "vm-deploy.sh", ".env.example")}
+    assert "${AMFA_VOICE_PROMPT_CHECK:-enforce}" in files["docker-compose.yml"]
+    for name, text in files.items():
+        assert "AMFA_VOICE_PAD_THRESHOLD" not in text, name       # the default belongs to the model (amfa/factors/voice/models.py)
+        assert "advisory" not in "".join(x for x in text.splitlines() if "VOICE_PROMPT_CHECK" in x), name
+    for name in ("vm-deploy.sh", ".env.example"):
+        assert "AMFA_VOICE_PROMPT_CHECK=enforce" in files[name]

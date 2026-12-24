@@ -195,8 +195,7 @@ services:
     environment:
       <<: *factor-env
       AMFA_VOICE_DB_URL: postgresql+psycopg://amfa_factors:${DB_FACTOR_PASSWORD}@postgres-factors:5432/amfa_factors
-      AMFA_VOICE_PAD_THRESHOLD: ${AMFA_VOICE_PAD_THRESHOLD:--0.6931471805599453}
-      AMFA_VOICE_PROMPT_CHECK: ${AMFA_VOICE_PROMPT_CHECK:-advisory}
+      AMFA_VOICE_PROMPT_CHECK: ${AMFA_VOICE_PROMPT_CHECK:-enforce}
     depends_on: { postgres-factors: { condition: service_healthy } }
     networks: [internal, factordata]
     deploy: { resources: { limits: { memory: 2g } } }
