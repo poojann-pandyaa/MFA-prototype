@@ -44,11 +44,10 @@
         encryption the Android app uses.
   \item The Android app trusts AMFA's key on first use; a proxy that swaps the key on the very first connection is not caught.
   \item No device attestation yet.
-  \item The server deployment files still use older voice settings (SEC-14): the spoken-words check only notes wrong words
-        (\texttt{AMFA\_VOICE\_PROMPT\_CHECK=advisory}), and the anti-spoofing threshold is the previous model's. This undoes part of
-        the December voice fix (24). To fix: set the check to \texttt{enforce}, remove the old threshold from
-        \file{deploy/docker-compose.yml}, \file{deploy/vm-deploy.sh} and \file{deploy/.env.example}, correct the \file{.env} on
-        the server, and repeat the voice tests. Open item 13.
+  \item The deployment files used older voice settings, which undid part of the December voice fix (SEC-14, see 24). The files are
+        corrected, but the \file{.env} already on the server is not changed by a deploy: set
+        \texttt{AMFA\_VOICE\_PROMPT\_CHECK=enforce} there, remove \texttt{AMFA\_VOICE\_PAD\_THRESHOLD} if it is present, and repeat
+        the voice tests on a phone. Open item 13.
   \item LightGBM 4.7.0 and Pillow 13.0.0 each have one published vulnerability with no fixed release (24.1).
         The findings of the security test and their fixes are in 10.7.
 \end{itemize}

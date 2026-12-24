@@ -1,7 +1,7 @@
 \section{Testing}
 
 \begin{checklist}
-10.1 & Unit tests available & ☑ & Python: 58 test files in \file{tests/} (core, engine, factors), 1,147 tests run by default, all passed on 24 Dec 2026 (Linux). Android: 141 JVM unit tests in \file{mfa-android/app/src/test/}, all passed on 22 Dec 2026 & \\ \hline
+10.1 & Unit tests available & ☑ & Python: 60 test files in \file{tests/} (core, engine, factors), 1,148 tests run by default, all passed on 24 Dec 2026 (Linux). Android: 141 JVM unit tests in \file{mfa-android/app/src/test/}, all passed on 22 Dec 2026 & \\ \hline
 10.2 & Integration tests available & ☑ & Tests that run the demo bank, core and services together: \file{tests/core/test_customer_app.py}, \file{test_risk_live_path.py}, \file{test_band_switch_e2e.py}, \file{test_bands_remote_e2e.py}, \file{test_learning_store_e2e.py}; browser JavaScript tested under Node (\file{test_*_js.py}); Android UI test \file{AppUiTest.kt} & \\ \hline
 10.3 & Test execution steps documented & ☑ & \file{README.md} ``Testing and evaluation''; \file{CONTRIBUTING.md}; Appendix K & \\ \hline
 10.4 & Known failing tests (if any) & ◐ & On Windows only: \file{tests/factors/face/test_pad.py::test_custom_model_loads_and_scores_in_range} (line endings, see 7). The 174 \texttt{slow} tests are skipped by default; one of them, \texttt{test\_riya\_examples}, sometimes fails and passes on a re-run & \\ \hline
@@ -48,7 +48,7 @@ SEC-06 & Low & Fixed demo passwords in two scripts. Removed; set by \texttt{DEMO
 SEC-07 & Low & Model downloader could open non-web addresses. Only https is allowed now & A \texttt{file:} address is refused & Fixed\\ \hline
 SEC-08 & Low & Two build images had no health check. Added & Trivy: 2 results before, 0 after & Fixed\\ \hline
 SEC-13 & Medium & Pillow 12.3.0 had 43 known vulnerabilities (added in the re-test). Upgraded to 13.0.0 & 1 left, in a function we do not use & Fixed\\ \hline
-SEC-14 & Medium & Server deployment files still use older, weaker voice settings (added in the re-test; see 13) & Not changed yet & Open\\ \hline
+SEC-14 & Medium & Server deployment files used older, weaker voice settings (added in the re-test). Corrected in the files & Settings read by the service: \texttt{advisory} before, \texttt{enforce} after. Server's own \file{.env} still to be corrected (13) & Fixed in the files\\ \hline
 \end{gridtable}
 
 SEC-09 to SEC-12 are informational and accepted. The SEC-01 fix is in \texttt{main}; the others take effect on the server once
