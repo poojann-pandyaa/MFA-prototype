@@ -1,13 +1,13 @@
 \section{Testing}
 
 \begin{checklist}
-10.1 & Unit tests available & ☑ & Python: 58 test files in \file{tests/} (core, engine, factors), 1,127 tests run by default. Android: 141 JVM unit tests in \file{mfa-android/app/src/test/}, all passed on 22 Dec 2026 & \\ \hline
+10.1 & Unit tests available & ☑ & Python: 58 test files in \file{tests/} (core, engine, factors), 1,147 tests run by default, all passed on 24 Dec 2026 (Linux). Android: 141 JVM unit tests in \file{mfa-android/app/src/test/}, all passed on 22 Dec 2026 & \\ \hline
 10.2 & Integration tests available & ☑ & Tests that run the demo bank, core and services together: \file{tests/core/test_customer_app.py}, \file{test_risk_live_path.py}, \file{test_band_switch_e2e.py}, \file{test_bands_remote_e2e.py}, \file{test_learning_store_e2e.py}; browser JavaScript tested under Node (\file{test_*_js.py}); Android UI test \file{AppUiTest.kt} & \\ \hline
 10.3 & Test execution steps documented & ☑ & \file{README.md} ``Testing and evaluation''; \file{CONTRIBUTING.md}; Appendix K & \\ \hline
 10.4 & Known failing tests (if any) & ◐ & On Windows only: \file{tests/factors/face/test_pad.py::test_custom_model_loads_and_scores_in_range} (line endings, see 7). The 174 \texttt{slow} tests are skipped by default; one of them, \texttt{test\_riya\_examples}, sometimes fails and passes on a re-run & \\ \hline
 10.5 & Test coverage report & ☑ & 69\% of lines (9,457 of 13,616), measured 22 Dec 2026 in the CI image. Table below & \\ \hline
 10.6 & System / user acceptance test results & ◐ & No acceptance test with real users. System-level evaluation on simulated data: \file{docs/dataset-evaluation.md} (five simulated banks, 63 of 65 checks met); \file{docs/regression-report.md} (named customers through the whole decision path); voice results in \file{README.md} ``Voice check''. December 2026 test round on a team phone against a test stack: 47 phone tests, 41 scripted API scenarios and 69 automated voice and typing cases, with the failures fixed in \#27 (results workbook kept by the team, not in the repository) & \\ \hline
-10.7 & Performance, load and security test results & ◐ & No load test. Security: dependency scan (24.1); security review of the band switch in \file{docs/rbi-banded-data-collection.md} (Phase 5); a scan of the whole git history found no committed keys or tokens & \\ \hline
+10.7 & Performance, load and security test results & ◐ & No load test. Security: tested, fixed and tested again on 24 Dec 2026 (notes below; full results in the separate Application Security Test Report); dependency scan (24.1); security review of the band switch in \file{docs/rbi-banded-data-collection.md} (Phase 5); a scan of the whole git history found no committed keys or tokens & \\ \hline
 10.8 & Test data and fixtures included & ☑ & \file{tests/conftest.py}; simulated customers in \file{amfa/demo/personas.py} and \file{amfa/engine/risk/scenarios.py}; face model files in \file{models/face/} & \\ \hline
 \end{checklist}
 
@@ -31,6 +31,28 @@
 
 Voice, measured in December 2026 with the real models on five team voices: own voice accepted on 56 of 58 checks, another
 team member's voice on 0 of 60, laptop replays on 0 of 35, three text-to-speech voices on 0 of 15.
+
+\textbf{Security test and re-test.} The first test found no critical or high issue, 3 medium, 5 low and 4 informational. The
+medium and low ones were then fixed and the same tests run again on the code before and after the fixes. Of the 47 manual
+attack tests, 45 now pass (44 before); the other two are informational.
+
+\begin{gridtable}{|P{1.35cm}|P{1.45cm}|P{5.35cm}|P{4.45cm}|P{1.65cm}|}
+\hline
+\head\textbf{ID} & \textbf{Severity} & \textbf{Finding and fix} & \textbf{Re-test} & \textbf{Result}\\ \hline\endhead
+SEC-01 & Medium & Demo bank session worked after logout. Sessions are now kept on the server and end at logout (\#30) & The old cookie is refused after logout (401) & Fixed\\ \hline
+SEC-02 & Medium & LightGBM 4.7.0 can be crashed by a crafted model file. Our code now checks each file first (\file{amfa/engine/risk/model_check.py}) & The crafted file is refused. No fixed LightGBM release exists yet & Mitigated\\ \hline
+SEC-03 & Medium & Demo bank's content policy did not limit where forms go. Limit added & OWASP ZAP: 1 medium alert before, 0 after & Fixed\\ \hline
+SEC-04 & Low & No HTTPS-only (HSTS) header without the proxy. The bank now sends it over HTTPS & Header present & Fixed\\ \hline
+SEC-05 & Low & No Permissions-Policy header on the bank. Added & Header present; camera and microphone still work in AMFA's pages & Fixed\\ \hline
+SEC-06 & Low & Fixed demo passwords in two scripts. Removed; set by \texttt{DEMO\_PASSWORD} or random & Bandit: 4 results before, 0 after & Fixed\\ \hline
+SEC-07 & Low & Model downloader could open non-web addresses. Only https is allowed now & A \texttt{file:} address is refused & Fixed\\ \hline
+SEC-08 & Low & Two build images had no health check. Added & Trivy: 2 results before, 0 after & Fixed\\ \hline
+SEC-13 & Medium & Pillow 12.3.0 had 43 known vulnerabilities (added in the re-test). Upgraded to 13.0.0 & 1 left, in a function we do not use & Fixed\\ \hline
+SEC-14 & Medium & Server deployment files still use older, weaker voice settings (added in the re-test; see 13) & Not changed yet & Open\\ \hline
+\end{gridtable}
+
+SEC-09 to SEC-12 are informational and accepted. The SEC-01 fix is in \texttt{main}; the others take effect on the server once
+they are merged and deployed. The public online header scans have not been repeated.
 
 How to run everything: \texttt{python -m pytest} from the repository root (add \texttt{-m slow} for the model-training tests);
 \texttt{./gradlew :app:testDebugUnitTest} in \file{mfa-android}.

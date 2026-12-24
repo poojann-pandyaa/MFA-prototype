@@ -182,3 +182,4 @@ the report as a risk (12.6) and open item 2.
 | 23 Dec 2026 | Devdeep | Filled Q2, Q5, Q6, Q11, Q13 and Q19 from Abhijeet's and Poojan's answers. Only V1 (demo video link) is left |
 | 23 Dec 2026 | Devdeep | Demo video link added (Google Drive folder). No placeholders are left |
 | 23 Dec 2026 | Devdeep | Video (269 MB) goes on the GitHub Release `handover-2026-12` with Project_Report.pdf; PDF also committed in docs/handover. Dheeraj's role reworded |
+| 24 Dec 2026 | Preet | Report 1.1 after the guide's review: security test, fixes and re-test (10.7, 13, 24), voice anti-spoofing fix (24), improvements and how to make them (12.2). Fixed SEC-02 to SEC-08 and upgraded Pillow in the code. Open: SEC-14, the voice settings in the deployment files (13), and owners for open items 13 and 14. `Project_Report.pdf` rebuilt (public copy) |

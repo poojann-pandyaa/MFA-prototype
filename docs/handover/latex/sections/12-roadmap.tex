@@ -2,7 +2,7 @@
 
 \begin{checklist}
 12.1 & Pending features & ☑ & Notes below; \file{docs/architecture.md} section 5; \file{docs/ai-approach.md} section 6; \file{docs/customer-limit.md} section 4 & \\ \hline
-12.2 & Suggested improvements & ☑ & Notes below & \\ \hline
+12.2 & Suggested improvements & ☑ & Table ``Improvements and how to make them below & \\ \hline
 12.3 & Priority areas for next batch & ☑ & Table below & \\ \hline
 12.4 & Effort estimates for pending work & ◐ & Rough estimates in the table below, in person-weeks; our own judgement, not measured & \\ \hline
 12.5 & Technical debt list & ☑ & Notes below & \\ \hline
@@ -33,13 +33,27 @@
   \item One-time code resend in the Android app; remember the bank sign-in across app restarts.
 \end{itemize}
 
+\textbf{Improvements and how to make them.} These are proposals; none of them is built.
+
+\begin{gridtable}{|P{4.3cm}|P{10.7cm}|}
+\hline
+\head\textbf{What can be improved} & \textbf{How it can be done}\\ \hline\endhead
+Configurable amount bands & Today there are always four bands; each bank can move the edges between them, with two people approving. Next, let a bank choose the number of bands too (for example three to six): keep the number in the bank's policy, take it from there in \file{amfa/engine/risk/collection_bands.py} in place of the fixed four, and sort the stored records into the new bands as an edge change does now. A changed band goes back to the rules until it has enough evidence again.\\ \hline
+Bands for each kind of payment & Let a bank set separate edges for transfers, bills and card payments. Store one set of edges per payment type and grade each on its own. It needs more data per band, so start with the bank's busiest type.\\ \hline
+Voice anti-spoofing: more voices, loudspeakers and rooms & The replay detector learned from five team voices and one laptop. Record more people, phones and loudspeakers, with written consent; retrain with \file{scripts/voice_replay_train.py}; let the new version run beside the old one without deciding, and switch only if it does better.\\ \hline
+Face anti-spoofing: use our own model & Our model only reports today, because it rejected genuine phone pictures. Recalibrate it on phone and webcam pictures taken with consent, then let it lower the live score (\texttt{AMFA\_FACE\_PAD\_CUSTOM=veto}).\\ \hline
+Security checks on every build & Add a stage to the \file{Jenkinsfile} that runs Bandit, Semgrep, pip-audit and Gitleaks and fails on a high result; run an OWASP ZAP scan of the testing stack every night.\\ \hline
+Demo bank sessions that survive a restart & Keep the sessions in Redis with an expiry, in place of the bank's memory. Several bank processes can then share them.\\ \hline
+Trust in the customer's phone & Check Play Integrity or key attestation when the phone's key is registered, and treat a phone that fails as unknown.\\ \hline
+Speed under load & Measure each call to the face, voice and behaviour services (p50 and p95), set timeouts from those numbers, then load-test with many payments at once.\\ \hline
+\end{gridtable}
+
 \textbf{Technical debt.}
 \begin{itemize}
   \item No versioned database migrations; no backups (Section 8).
   \item No linter or formatter configuration (6.6).
   \item The local language model is too slow for its 8-second timeout on the VM (about 3.6 tokens a second).
   \item Docker build contexts are large (0.3 to 1.8 GB each), so builds on the VM are slow.
-  \item Pillow 12.3.0 has known vulnerabilities fixed in 13.0.0 (24.1).
   \item A few documents are out of date (13.1).
 \end{itemize}
 
