@@ -93,16 +93,33 @@ async def headers(request: Request, call_next):
 
 # ---------- sign-in ----------
 
-def _sign(v: str) -> str:
-    return v + "." + hmac.new(SESSION_SECRET, v.encode(), hashlib.sha256).hexdigest()
+# A sign-in is a random token kept on the server (only its HMAC, so the store holds nothing a cookie can be made from).
+# Signing out, half an hour without use or eight hours in all end it; a bank restart signs everyone out.
+SESSION_IDLE_S, SESSION_MAX_S = 30 * 60, 8 * 3600
+SESSIONS: dict[str, dict] = {}      # hmac(token) -> {"user", "start", "seen"}
+_sess_lock = threading.Lock()
+
+
+def _sid(token: str) -> str:
+    return hmac.new(SESSION_SECRET, token.encode(), hashlib.sha256).hexdigest()
+
+
+def _expired(s: dict, now: float) -> bool:
+    return now - s["start"] > SESSION_MAX_S or now - s["seen"] > SESSION_IDLE_S
 
 
 def _username(request: Request) -> str:
-    raw = request.cookies.get("bank_session", "")
-    v, _, _ = raw.rpartition(".")
-    if not v or not hmac.compare_digest(_sign(v), raw) or v not in CUSTOMERS:
-        raise HTTPException(401, "sign in to the bank first")
-    return v
+    sid = _sid(request.cookies.get("bank_session", ""))
+    now = time.time()
+    with _sess_lock:
+        s = SESSIONS.get(sid)
+        if s and (_expired(s, now) or s["user"] not in CUSTOMERS):
+            del SESSIONS[sid]
+            s = None
+        if not s:
+            raise HTTPException(401, "sign in to the bank first")
+        s["seen"] = now
+        return s["user"]
 
 
 def customer(request: Request) -> dict:
@@ -131,8 +148,14 @@ class Login(BaseModel):
 
 
 def _start_session(response: Response, username: str) -> None:
-    response.set_cookie("bank_session", _sign(username), httponly=True, samesite="strict",
-                        max_age=8 * 3600, secure=os.getenv("BANK_SECURE_COOKIES") == "1")
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with _sess_lock:
+        for k in [k for k, s in SESSIONS.items() if _expired(s, now)]:
+            del SESSIONS[k]
+        SESSIONS[_sid(token)] = {"user": username, "start": now, "seen": now}
+    response.set_cookie("bank_session", token, httponly=True, samesite="strict",
+                        max_age=SESSION_MAX_S, secure=os.getenv("BANK_SECURE_COOKIES") == "1")
 
 
 @app.post("/api/register", status_code=201)
@@ -169,7 +192,9 @@ def login(body: Login, response: Response):
 
 
 @app.post("/api/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    with _sess_lock:
+        SESSIONS.pop(_sid(request.cookies.get("bank_session", "")), None)
     response.delete_cookie("bank_session")
     return {"signedIn": False}
 

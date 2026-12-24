@@ -440,6 +440,31 @@ def test_customers_cannot_touch_each_others_actions(stack, app):
         assert other.post(f"/api/actions/{aid}/{path}", json={}).status_code == 404
 
 
+def _with_cookie(stack, cookie):
+    c = TestClient(stack.bank.app)
+    c.cookies.set("bank_session", cookie)
+    return c
+
+
+def test_signing_out_ends_the_session_on_the_bank_too(stack, app):
+    """Found with Burp Suite: a signed-out session's cookie, sent again, used to keep working."""
+    old = app.cookies["bank_session"]
+    app.post("/api/logout").raise_for_status()
+    assert _with_cookie(stack, old).get("/api/me", params={"deviceId": PHONE_DEVICE}).status_code == 401
+
+
+def test_each_sign_in_is_its_own_session_and_an_idle_one_ends(stack, app):
+    other = TestClient(stack.bank.app)
+    other.post("/api/login", json={"username": app.user, "password": "long-password-1"}).raise_for_status()
+    mine = app.cookies["bank_session"]
+    assert mine != other.cookies["bank_session"]
+    other.post("/api/logout").raise_for_status()
+    assert app.get("/api/me", params={"deviceId": PHONE_DEVICE}).status_code == 200    # the other sign-in is unaffected
+
+    stack.bank.SESSIONS[stack.bank._sid(mine)]["seen"] -= stack.bank.SESSION_IDLE_S + 1
+    assert app.get("/api/me", params={"deviceId": PHONE_DEVICE}).status_code == 401
+
+
 def test_the_app_is_served_as_modules_and_nothing_outside_its_assets(stack):
     """The bank's files live under /assets, so the bank and AMFA (whose files are under /static) can share
     one address."""
