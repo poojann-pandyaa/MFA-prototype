@@ -28,6 +28,8 @@ def sha(path: Path) -> str:
 
 
 def download(url: str) -> bytes:
+    if not url.startswith("https://"):      # urllib would also open file: and other schemes
+        sys.exit(f"REFUSED {url}: only https downloads are allowed")
     req = urllib.request.Request(url, headers={"user-agent": "amfa-fetch/1.0"})
     with urllib.request.urlopen(req, timeout=120) as r:
         return r.read()

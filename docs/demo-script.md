@@ -85,7 +85,7 @@ Start the stack as in the README, then seed. The admin console shows the last 24
     --home-ip 127.0.0.1 --learning --showcase [--device <your phone's device id>]
 ```
 
-Stop the demo bank before seeding and start it after (it keeps accounts in memory). Every account signs in with `DemoPass#2026`.
+Stop the demo bank before seeding and start it after (it keeps accounts in memory). Every account signs in with the password the script prints at the end (set `DEMO_PASSWORD` to choose it).
 
 - **Your phone is their phone.** The seeded accounts trust `android_<name>_phone`. On Android pass the id the app shows in Settings
   (`--device`); it becomes the usual phone of every account. In a browser, sign in and run once per tab in the console

@@ -85,9 +85,13 @@ async def headers(request: Request, call_next):
     origin = os.environ["AMFA_BASE_URL"].rstrip("/")
     r.headers["content-security-policy"] = (
         f"default-src 'self'; script-src 'self'; style-src 'self'; frame-src {origin}; "
-        "connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        "connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     r.headers["x-content-type-options"] = "nosniff"
     r.headers["referrer-policy"] = "no-referrer"
+    # the camera and microphone are only ever used on AMFA's own pages; the frame that embeds them is allowed to ask
+    r.headers["permissions-policy"] = f'camera=(self "{origin}"), microphone=(self "{origin}"), geolocation=(), payment=(), usb=()'
+    if os.getenv("BANK_SECURE_COOKIES") == "1":     # served over https, whatever proxy is in front
+        r.headers["strict-transport-security"] = "max-age=63072000"
     return r
 
 

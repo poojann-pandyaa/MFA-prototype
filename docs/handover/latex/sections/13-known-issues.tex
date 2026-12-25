@@ -44,7 +44,12 @@
         encryption the Android app uses.
   \item The Android app trusts AMFA's key on first use; a proxy that swaps the key on the very first connection is not caught.
   \item No device attestation yet.
-  \item Pillow 12.3.0 and LightGBM 4.7.0 have published vulnerabilities (24.1).
+  \item The deployment files used older voice settings, which undid part of the December voice fix (SEC-14, see 24). The files are
+        corrected, but the \file{.env} already on the server is not changed by a deploy: set
+        \texttt{AMFA\_VOICE\_PROMPT\_CHECK=enforce} there, remove \texttt{AMFA\_VOICE\_PAD\_THRESHOLD} if it is present, and repeat
+        the voice tests on a phone. Open item 13.
+  \item LightGBM 4.7.0 and Pillow 13.0.0 each have one published vulnerability with no fixed release (24.1).
+        The findings of the security test and their fixes are in 10.7.
 \end{itemize}
 
 \textbf{Workarounds in place.}

@@ -84,8 +84,8 @@ BANK_STATE_FILE=data/demo-bank-state.json \
 \end{verbatim}
 \end{small}
 
-Open \texttt{http://127.0.0.1:8050} and sign in as one of the demo customers (names and password in
-\file{scripts/seed_demo.py}). A browser the customer has not used before first asks ``Is this your new device?'', which needs
+Open \texttt{http://127.0.0.1:8050} and sign in as one of the demo customers (\file{scripts/seed_demo.py}
+prints the names and the password). A browser the customer has not used before first asks ``Is this your new device?'', which needs
 a face check; to skip that in a demo, run the seed again with \texttt{--device <id>} using the device id the browser sends.
 One-time codes are printed in the core's log in development. Seeding replaces the customers, and the bank keeps them in
 memory, so stop the bank before seeding and start it after.

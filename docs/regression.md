@@ -15,7 +15,7 @@ behaviour service stood in, so it is in CI. Reports: [regression-report.md](regr
 ## Demo customers
 
 `python scripts/seed_demo.py --tenant demo-bank --bank-state data/demo-bank-state.json --home-ip 127.0.0.1 --device <phone id>`
-gives the bank these customers (all with the password `DemoPass#2026`; restart the bank after). Each has a history in
+gives the bank these customers (all with one password: `DEMO_PASSWORD`, or a random one it prints; restart the bank after). Each has a history in
 AMFA and in the bank, the same payees and activity, and the same phone.
 
 | Customer | Use case | What the demo shows |
